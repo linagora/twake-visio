@@ -203,6 +203,7 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
   let duration: number | null = null;
   let dedicated = '';
   let conference = '';
+  let location = '';
   let description = '';
 
   for (const property of properties) {
@@ -234,6 +235,9 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
       case 'CONFERENCE':
         conference = property.value.trim();
         break;
+      case 'LOCATION':
+        location = unescapeText(property.value);
+        break;
       case 'DESCRIPTION':
         description = unescapeText(property.value);
         break;
@@ -246,15 +250,16 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
   const startMs = toInstant(start);
   if (startMs === null) return null;
 
-  // Trois porteurs du même lien dans un ICS réel, par ordre de fiabilité
+  // Quatre porteurs du même lien dans un ICS réel, par ordre de fiabilité
   // décroissante : la propriété dédiée est structurée, `CONFERENCE` l'est à
-  // moitié, `DESCRIPTION` est de la prose où il faut pêcher une URL.
+  // moitié, `LOCATION` nomme un lieu qui peut être une salle, et `DESCRIPTION`
+  // est de la prose où il faut pêcher une URL.
   const meetUrl =
     dedicated !== ''
       ? dedicated
       : conference !== ''
         ? conference
-        : (URL_IN_TEXT.exec(description)?.[0] ?? '');
+        : (URL_IN_TEXT.exec(location)?.[0] ?? URL_IN_TEXT.exec(description)?.[0] ?? '');
   if (meetUrl === '') return null;
 
   const endMs =

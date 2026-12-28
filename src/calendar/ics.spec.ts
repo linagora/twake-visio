@@ -145,6 +145,30 @@ describe('readEvents', () => {
     expect(readEvent(without)?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/mjj-beyv-zai');
   });
 
+  describe('le lieu', () => {
+    // Des réunions réelles de la production ne portent leur lien que là.
+    const withLocation = (location: string): string =>
+      REAL.split('\n')
+        .filter(
+          (line) =>
+            !line.startsWith('X-OPENPAAS-VIDEOCONFERENCE') && !line.startsWith('CONFERENCE'),
+        )
+        .join('\n')
+        .replace('SUMMARY:COCO', `SUMMARY:COCO\nLOCATION:${location}`);
+
+    it('porte le lien, et passe avant une URL citée dans la description', () => {
+      const event = readEvent(withLocation('https://meet.twake-dev.maudet.cloud/ddd-eeee-fff'));
+
+      expect(event?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/ddd-eeee-fff');
+    });
+
+    it('est ignoré quand il nomme une salle', () => {
+      const event = readEvent(withLocation('Salle Ada\\, 2e étage'));
+
+      expect(event?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/mjj-beyv-zai');
+    });
+  });
+
   it('rend null quand aucun lien de visioconférence ne figure', () => {
     // Un rendez-vous d'agenda ordinaire. Il n'a rien à faire dans un panneau
     // qui annonce des visioconférences.
