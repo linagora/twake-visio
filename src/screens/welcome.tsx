@@ -40,10 +40,6 @@ export function WelcomeScreen(): React.ReactElement {
     leaveCallback('/welcome');
   };
 
-  const handleSignUp = (): void => {
-    router.push('/server?register=1');
-  };
-
   const handleOrgServer = (): void => {
     router.push('/server');
   };
@@ -73,18 +69,13 @@ export function WelcomeScreen(): React.ReactElement {
         </Text>
       </View>
 
-      {/* Hiérarchie INVERSÉE par rapport à l'état d'origine, et délibérément :
-          le mockup met « S'inscrire » en bouton plein et « Se connecter » en
-          contour, l'application visant d'abord des personnes sans compte.
-          Rien ne gardait ce choix — le spec d'origine n'assertait que la
-          présence des trois boutons —, d'où les deux tests ajoutés. */}
       <View style={styles.actions}>
-        {/* L'entrée invité vient EN TÊTE, au-dessus des trois actions de
+        {/* L'entrée invité vient EN TÊTE, au-dessus des actions de
             compte, et le filet la sépare d'elles.
             Décision de Michel-Marie le 2026-08-05, APRÈS l'avoir vue sur un
-            Pixel : la veille elle était détachée SOUS les trois boutons, et
+            Pixel : la veille elle était détachée SOUS les boutons, et
             l'écran réel a montré qu'elle s'y lisait comme une note de bas de
-            page. Quelqu'un qui reçoit un lien n'a rien à faire des trois
+            page. Quelqu'un qui reçoit un lien n'a rien à faire des
             autres, et c'est lui qui arrive ici sans rien connaître de
             l'application. */}
         <Button
@@ -100,19 +91,10 @@ export function WelcomeScreen(): React.ReactElement {
         <Button
           buttonColor={tokens.color.brandStrong}
           mode="contained"
-          onPress={handleSignUp}
-          style={styles.button}
-          testID="sign-up-btn"
-          textColor={tokens.color.onBrand}
-        >
-          {t('welcome.signUp')}
-        </Button>
-        <Button
-          mode="outlined"
           onPress={handleSignIn}
           style={styles.button}
           testID="sign-in-btn"
-          textColor={tokens.color.brandStrong}
+          textColor={tokens.color.onBrand}
         >
           {t('welcome.signIn')}
         </Button>
@@ -161,7 +143,7 @@ export function WelcomeScreen(): React.ReactElement {
 const styles = StyleSheet.create({
   actions: { gap: 12, paddingBottom: 34, paddingHorizontal: 22 },
   button: { borderRadius: 14 },
-  // Le filet qui sépare l'entrée invité, au-dessus, des trois actions de
+  // Le filet qui sépare l'entrée invité, au-dessus, des actions de
   // compte. DÉCORATIF — il ne porte aucune information nécessaire pour
   // identifier une commande — donc WCAG 1.4.11 ne s'applique pas.
   //

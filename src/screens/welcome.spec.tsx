@@ -59,12 +59,14 @@ beforeEach(() => {
 });
 
 describe('WelcomeScreen', () => {
-  it('propose les trois entrées exigées', async () => {
+  // Pas d'inscription : aucun serveur de Visio n'en offre, et un bouton qui ne
+  // fait pas ce qu'il annonce est un motif de refus sur l'App Store.
+  it('propose les deux façons de se connecter, sans promettre d’inscription', async () => {
     await renderWelcome();
 
     expect(screen.queryByTestId('sign-in-btn')).not.toBeNull();
-    expect(screen.queryByTestId('sign-up-btn')).not.toBeNull();
     expect(screen.queryByTestId('org-server-btn')).not.toBeNull();
+    expect(screen.queryByTestId('sign-up-btn')).toBeNull();
   });
 
   it('rend la tuile de marque', async () => {
@@ -99,28 +101,14 @@ describe('WelcomeScreen', () => {
     });
   });
 
-  // La HIÉRARCHIE est une décision, et rien ne la gardait : le spec d'origine
-  // n'assertait que la présence des boutons. Le mockup met « S'inscrire » en
-  // plein et « Se connecter » en contour — l'application vise d'abord des
-  // personnes sans compte. Sans ces deux tests, un retour en arrière passerait
-  // au vert.
-  //
   // `Button` de Paper pose ``${testID}-text`` sur son `Text` interne
   // (`Button.tsx:405`), donc la couleur du libellé est joignable — c'est ce
-  // qui distingue les deux modes de façon observable, `mode` étant une prop
+  // qui distingue le bouton plein de façon observable, `mode` étant une prop
   // que le composant consomme.
-  it('met S’inscrire en avant, avec du blanc sur le vert', async () => {
+  it('met Se connecter en avant, avec du blanc sur le vert', async () => {
     await renderWelcome();
 
-    expect(screen.getByTestId('sign-up-btn-text')).toHaveStyle({ color: tokens.color.onBrand });
-  });
-
-  it('met Se connecter en retrait, en vert sur le fond', async () => {
-    await renderWelcome();
-
-    expect(screen.getByTestId('sign-in-btn-text')).toHaveStyle({
-      color: tokens.color.brandStrong,
-    });
+    expect(screen.getByTestId('sign-in-btn-text')).toHaveStyle({ color: tokens.color.onBrand });
   });
 });
 
@@ -234,7 +222,7 @@ describe('la connexion avec un compte', () => {
   });
 });
 
-// Task 6 : l'entrée invité, DÉTACHÉE sous les trois actions de compte. Le
+// Task 6 : l'entrée invité, DÉTACHÉE sous les actions de compte. Le
 // bouton ouvre la feuille déjà construite pour « Rejoindre » (`JoinSheet`),
 // dont la validation déclenche TROIS instructions dans `onJoinRoom` : fermer
 // la feuille, démarrer une session invité sur le serveur choisi, pousser le
@@ -343,7 +331,7 @@ describe("l'entrée invité", () => {
 describe("l'ordre des actions", () => {
   /**
    * Décision de Michel-Marie le 2026-08-05, prise APRÈS avoir vu l'écran sur
-   * un Pixel : l'entrée invité passe EN TÊTE, au-dessus des trois actions de
+   * un Pixel : l'entrée invité passe EN TÊTE, au-dessus des actions de
    * compte. La veille elle était détachée en dessous, et l'appareil réel a
    * montré qu'elle s'y lisait comme une note de bas de page.
    *
@@ -357,7 +345,7 @@ describe("l'ordre des actions", () => {
    * de rendu qui est observable, et c'est lui qui produit l'ordre visuel dans
    * une colonne flex.
    */
-  it("rend l'entrée invité AVANT les trois actions de compte", async () => {
+  it("rend l'entrée invité AVANT les actions de compte", async () => {
     await renderWelcome();
 
     const ordre: string[] = [];
@@ -371,9 +359,9 @@ describe("l'ordre des actions", () => {
     parcourir(screen.toJSON());
 
     const invite = ordre.indexOf('join-as-guest-btn');
-    const inscrire = ordre.indexOf('sign-up-btn');
+    const connecter = ordre.indexOf('sign-in-btn');
     expect(invite).toBeGreaterThanOrEqual(0);
-    expect(inscrire).toBeGreaterThanOrEqual(0);
-    expect(invite).toBeLessThan(inscrire);
+    expect(connecter).toBeGreaterThanOrEqual(0);
+    expect(invite).toBeLessThan(connecter);
   });
 });
