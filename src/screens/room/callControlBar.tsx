@@ -314,6 +314,7 @@ export function CallControlBar({
             setReactionsOpen(false);
             onSendReaction(key);
           }}
+          onRowDismiss={() => setReactionsOpen(false)}
           // La hauteur ENTIÈRE de la barre, encoche comprise, plus un pas
           // d'écart. Le conteneur mesure `BAR_PADDING + bouton + BAR_PADDING +
           // insets.bottom`, soit `BAR_HEIGHT + insets.bottom` : un décalage

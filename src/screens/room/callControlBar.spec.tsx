@@ -17,6 +17,10 @@ jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
 
+// La rangée prend le bouton retour d'Android, et demande pour cela si l'écran
+// est au premier plan.
+jest.mock('expo-router', () => ({ useNavigation: () => ({ isFocused: () => true }) }));
+
 // `CameraMenu` et `MoreMenu` montent leur feuille dans un `Portal`, et `Modal`
 // (react-native-paper) lit `useSafeAreaInsets()` (`Modal.tsx:118`). Même double
 // que `moreMenu.spec.tsx` et `cameraMenu.spec.tsx`.
