@@ -203,7 +203,7 @@
   "home.agendaTitle": "Prochaines réunions",
   "home.agendaSignedOut": "Votre session a expiré. Reconnectez-vous pour retrouver votre agenda.",
   "home.agendaUnreachable": "L'agenda ne répond pas pour l'instant. Nouvelle tentative dans une minute.",
-  "home.agendaUnsupported": "Cette instance ne propose pas d'agenda.",
+  "home.agendaUnsupported": "Ce serveur ne propose pas d'agenda.",
   "home.agendaSignIn": "Se reconnecter",
   "settings.groups.notifications": "Notifications",
   "settings.rows.reminder": "Rappel avant une réunion",

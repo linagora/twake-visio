@@ -16,6 +16,21 @@ describe('locales', () => {
     );
   });
 
+  it('porte dans chaque langue les variables de l’anglais, et un texte', () => {
+    const variables = (text: string): readonly string[] =>
+      [...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1] ?? '').sort();
+
+    for (const [name, bundle] of Object.entries({ fr, es, it: itLocale, de, vi, ru })) {
+      for (const [key, reference] of Object.entries(en)) {
+        const text = (bundle as Record<string, string>)[key] ?? '';
+        expect({ [`${name} ${key}`]: variables(text) }).toEqual({
+          [`${name} ${key}`]: variables(reference),
+        });
+        expect({ [`${name} ${key}`]: text.trim() }).not.toEqual({ [`${name} ${key}`]: '' });
+      }
+    }
+  });
+
   it('ne laisse aucune clé manquante dans une locale', () => {
     const reference = Object.keys(en).sort();
     for (const [name, bundle] of Object.entries({ fr, es, it: itLocale, de, vi, ru })) {

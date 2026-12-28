@@ -1,7 +1,7 @@
 {
   "welcome.signIn": "Войти",
   "welcome.orgServer": "Войти через мою организацию",
-  "welcome.joinAsGuest": "Я получил ссылку на встречу",
+  "welcome.joinAsGuest": "У меня есть ссылка на встречу",
   "server.prompt": "Адрес вашего сервера",
   "server.emailPrompt": "Ваш адрес электронной почты",
   "server.emailInvalid": "Введите действительный адрес электронной почты",
