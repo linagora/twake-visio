@@ -54,7 +54,13 @@
           "data": [
             {
               "scheme": "https",
-              "host": "meet.linagora.com"
+              "host": "meet.linagora.com",
+              "pathPattern": "/...-....-..."
+            },
+            {
+              "scheme": "https",
+              "host": "visio.twake.app",
+              "pathPattern": "/...-....-..."
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
