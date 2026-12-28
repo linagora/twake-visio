@@ -18,6 +18,12 @@ describe('calendarEventUrl', () => {
     );
   });
 
+  it("garde `calendar-ng` en production : seul le service d'agenda y change de nom", () => {
+    expect(calendarEventUrl('https://meet.linagora.com', 'evt-1')).toBe(
+      'https://calendar-ng.linagora.com/events/evt-1',
+    );
+  });
+
   // Un UID d'iCalendar n'a AUCUNE contrainte de caractères (RFC 5545 §3.8.4.7),
   // et Sabre en émet qui contiennent `@`. Sans encodage, un `#` ou un `?` y
   // couperait l'URL en deux.
