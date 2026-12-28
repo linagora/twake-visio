@@ -52,6 +52,10 @@ for (const file of ['package.json', 'app.json']) {
   console.log(`  ${file} mis à jour`);
 }
 NODE
+# `JSON.stringify` étale sur plusieurs lignes les tableaux courts que Prettier
+# garde sur une seule. Sans ce passage, le hook de commit refuse le bump et le
+# script s'arrête avant de poser le tag.
+npx prettier --write --log-level warn package.json app.json
 
 git add package.json app.json
 git commit -m "chore(release): $TAG"
