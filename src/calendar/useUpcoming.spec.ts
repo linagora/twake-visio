@@ -28,6 +28,7 @@ function anEvent(): CalendarEvent {
   const startMs = Date.now() + 3600000;
   return {
     uid: 'evt-1',
+    recurrenceId: null,
     summary: 'COCO',
     startMs,
     endMs: startMs + 3600000,

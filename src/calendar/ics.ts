@@ -3,11 +3,22 @@
 // et qui ne porte aucun fuseau — celui de l'affichage est décidé au rendu.
 export type CalendarEvent = {
   readonly uid: string;
+  // La date d'origine dans une série, `null` pour une réunion unique. Toutes les
+  // dates d'une série partagent le même `uid`.
+  readonly recurrenceId: string | null;
   readonly summary: string;
   readonly startMs: number;
   readonly endMs: number;
   readonly meetUrl: string;
 };
+
+/**
+ * Ce qui distingue une réunion de toutes les autres : son `uid`, plus sa date
+ * quand elle appartient à une série (RFC 5545 §3.8.4.4).
+ */
+export function occurrenceKey(event: CalendarEvent): string {
+  return event.recurrenceId === null ? event.uid : `${event.uid}:${event.recurrenceId}`;
+}
 
 // Une heure. La durée par défaut d'un rendez-vous dans la plupart des agendas,
 // et ce qu'on donne à un évènement qui n'annonce ni fin ni durée.
@@ -152,47 +163,66 @@ function unescapeText(value: string): string {
 const URL_IN_TEXT = /https?:\/\/[^\s"'<>\\]+/;
 
 /**
- * Lit le PREMIER `VEVENT` d'un contenu iCalendar, ou `null` s'il n'y en a pas,
- * ou s'il ne porte aucun lien de visioconférence.
+ * Les réunions d'un contenu iCalendar : une par `VEVENT` qui porte un lien de
+ * visioconférence et n'est pas annulé.
  *
- * Un ICS réel commence par un `VTIMEZONE` qui porte ses PROPRES `DTSTART`,
- * ancrés en 1970 — la règle de changement d'heure. Mesuré le 2026-08-03 : un
- * parseur qui prend la PREMIÈRE occurrence rend une réunion du 29 mars 1970.
+ * Une série dépliée par le serveur arrive en PLUSIEURS `VEVENT`, un par date.
  *
- * Celui-ci garde la dernière, et il ne franchit pas `END:VEVENT` : deux raisons
- * indépendantes pour lesquelles le piège ne le touche pas. La garde `inEvent`
- * en est une troisième, et elle n'est PAS observable — la retirer ne rougit
- * aucun test, vérifié par mutation. Elle reste pour le jour où quelqu'un
- * déplacera le `break`.
+ * Seules les lignes propres au `VEVENT` sont lues, jamais celles des composants
+ * voisins ou imbriqués, qui réutilisent les mêmes noms : un `VTIMEZONE` porte ses
+ * `DTSTART`, ancrés en 1970, et un rappel (`VALARM`) ses `SUMMARY`,
+ * `DESCRIPTION` et `DURATION`.
  */
-export function readEvent(ics: string): CalendarEvent | null {
-  if (ics === '') return null;
+export function readEvents(ics: string): readonly CalendarEvent[] {
+  const events: CalendarEvent[] = [];
+  // Les propriétés du `VEVENT` en cours, `null` en dehors.
+  let properties: Property[] | null = null;
+  let nested = 0;
 
-  let inEvent = false;
+  for (const line of unfold(ics)) {
+    const property = readProperty(line.trim());
+    if (property === null) continue;
+
+    if (properties === null) {
+      if (property.name === 'BEGIN' && property.value === 'VEVENT') properties = [];
+    } else if (property.name === 'BEGIN') {
+      nested += 1;
+    } else if (property.name === 'END' && nested > 0) {
+      nested -= 1;
+    } else if (property.name === 'END') {
+      const event = toEvent(properties);
+      if (event !== null) events.push(event);
+      properties = null;
+    } else if (nested === 0) {
+      properties.push(property);
+    }
+  }
+
+  return events;
+}
+
+function toEvent(properties: readonly Property[]): CalendarEvent | null {
   let uid = '';
+  let recurrenceId: string | null = null;
   let summary = '';
   let start: Property | null = null;
   let end: Property | null = null;
   let duration: number | null = null;
   let dedicated = '';
   let conference = '';
+  let location = '';
   let description = '';
 
-  for (const line of unfold(ics)) {
-    const trimmed = line.trim();
-    if (trimmed === 'BEGIN:VEVENT') {
-      inEvent = true;
-      continue;
-    }
-    if (trimmed === 'END:VEVENT') break;
-    if (!inEvent) continue;
-
-    const property = readProperty(trimmed);
-    if (property === null) continue;
-
+  for (const property of properties) {
     switch (property.name) {
+      case 'STATUS':
+        if (property.value === 'CANCELLED') return null;
+        break;
       case 'UID':
         uid = property.value;
+        break;
+      case 'RECURRENCE-ID':
+        recurrenceId = property.value;
         break;
       case 'SUMMARY':
         summary = unescapeText(property.value);
@@ -212,6 +242,9 @@ export function readEvent(ics: string): CalendarEvent | null {
       case 'CONFERENCE':
         conference = property.value.trim();
         break;
+      case 'LOCATION':
+        location = unescapeText(property.value);
+        break;
       case 'DESCRIPTION':
         description = unescapeText(property.value);
         break;
@@ -224,15 +257,16 @@ export function readEvent(ics: string): CalendarEvent | null {
   const startMs = toInstant(start);
   if (startMs === null) return null;
 
-  // Trois porteurs du même lien dans un ICS réel, par ordre de fiabilité
+  // Quatre porteurs du même lien dans un ICS réel, par ordre de fiabilité
   // décroissante : la propriété dédiée est structurée, `CONFERENCE` l'est à
-  // moitié, `DESCRIPTION` est de la prose où il faut pêcher une URL.
+  // moitié, `LOCATION` nomme un lieu qui peut être une salle, et `DESCRIPTION`
+  // est de la prose où il faut pêcher une URL.
   const meetUrl =
     dedicated !== ''
       ? dedicated
       : conference !== ''
         ? conference
-        : (URL_IN_TEXT.exec(description)?.[0] ?? '');
+        : (URL_IN_TEXT.exec(location)?.[0] ?? URL_IN_TEXT.exec(description)?.[0] ?? '');
   if (meetUrl === '') return null;
 
   const endMs =
@@ -240,5 +274,5 @@ export function readEvent(ics: string): CalendarEvent | null {
       ? (toInstant(end) ?? startMs + DEFAULT_DURATION_MS)
       : startMs + (duration ?? DEFAULT_DURATION_MS);
 
-  return { uid, summary, startMs, endMs, meetUrl };
+  return { uid, recurrenceId, summary, startMs, endMs, meetUrl };
 }

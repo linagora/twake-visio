@@ -71,6 +71,7 @@ function renderHomeWithInsets(): Promise<unknown> {
 const NOW = Date.UTC(2026, 7, 3, 8, 0, 0);
 const EVENT = {
   uid: 'evt-1',
+  recurrenceId: null,
   summary: 'COCO',
   startMs: NOW + 3600000,
   endMs: NOW + 7200000,

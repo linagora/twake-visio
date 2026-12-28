@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { clockLabel, relativeTo } from 'src/calendar/format';
-import type { CalendarEvent } from 'src/calendar/ics';
+import { occurrenceKey, type CalendarEvent } from 'src/calendar/ics';
 import { SectionLabel } from 'src/ui/sectionLabel';
 import { SurfaceCard } from 'src/ui/surfaceCard';
 import { tokens } from 'src/ui/tokens';
@@ -44,30 +44,27 @@ export function UpcomingMeetings({ events, now, onJoin, onOpenEvent }: Props): R
           events.map((event, index) => {
             const relative = relativeTo(event.startMs, now);
             const label = whenLabel(relative);
+            const key = occurrenceKey(event);
 
             return (
               <View
-                key={event.uid}
+                key={key}
                 style={[styles.row, index > 0 ? styles.divided : null]}
-                testID={`upcoming-row-${event.uid}`}
+                testID={`upcoming-row-${key}`}
               >
-                <Text style={styles.clock} testID={`upcoming-clock-${event.uid}`}>
+                <Text style={styles.clock} testID={`upcoming-clock-${key}`}>
                   {clockLabel(event.startMs)}
                 </Text>
 
                 <View style={styles.middle}>
-                  <Text
-                    numberOfLines={1}
-                    style={styles.summary}
-                    testID={`upcoming-title-${event.uid}`}
-                  >
+                  <Text numberOfLines={1} style={styles.summary} testID={`upcoming-title-${key}`}>
                     {event.summary}
                   </Text>
                   <View style={styles.whenRow}>
                     {relative.kind === 'ongoing' ? (
-                      <LiveDot testID={`upcoming-live-${event.uid}`} />
+                      <LiveDot testID={`upcoming-live-${key}`} />
                     ) : null}
-                    <Text style={styles.relative} testID={`upcoming-when-${event.uid}`}>
+                    <Text style={styles.relative} testID={`upcoming-when-${key}`}>
                       {t(label.key, label.params)}
                     </Text>
                   </View>
@@ -78,7 +75,7 @@ export function UpcomingMeetings({ events, now, onJoin, onOpenEvent }: Props): R
                     accessibilityRole="button"
                     onPress={() => onJoin(event)}
                     style={styles.join}
-                    testID={`upcoming-join-${event.uid}`}
+                    testID={`upcoming-join-${key}`}
                   >
                     <Text style={styles.joinLabel}>{t('home.upcoming.join')}</Text>
                   </Pressable>
@@ -92,13 +89,13 @@ export function UpcomingMeetings({ events, now, onJoin, onOpenEvent }: Props): R
                     accessibilityRole="button"
                     onPress={() => onOpenEvent(event)}
                     style={styles.calendar}
-                    testID={`upcoming-calendar-${event.uid}`}
+                    testID={`upcoming-calendar-${key}`}
                   >
                     <MaterialCommunityIcons
                       color={tokens.color.textSecondary}
                       name="calendar-blank-outline"
                       size={20}
-                      testID={`upcoming-calendar-${event.uid}-glyph`}
+                      testID={`upcoming-calendar-${key}-glyph`}
                     />
                   </Pressable>
                 </View>

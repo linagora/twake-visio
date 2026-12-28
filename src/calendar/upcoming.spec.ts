@@ -9,6 +9,7 @@ const HOUR = 3600000;
 function event(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
   return {
     uid: 'u',
+    recurrenceId: null,
     summary: 'Réunion',
     startMs: NOW + HOUR,
     endMs: NOW + 2 * HOUR,
@@ -134,6 +135,32 @@ describe('selectUpcoming', () => {
     // lignes identiques dans le panneau se liraient comme deux réunions.
     const once = event({ uid: 'shared', startMs: NOW + HOUR, endMs: NOW + 2 * HOUR });
     const twice = event({ uid: 'shared', startMs: NOW + HOUR, endMs: NOW + 2 * HOUR });
+
+    expect(selectUpcoming([once, twice], NOW)).toHaveLength(1);
+  });
+
+  it("garde deux dates d'une même série, qui partagent leur UID", () => {
+    // Une réunion quotidienne tombe deux fois dans une fenêtre de vingt-cinq
+    // heures : celle qui se termine, et celle de demain.
+    const today = event({
+      uid: 'quotidien',
+      recurrenceId: '20260803T073000Z',
+      startMs: NOW - 30 * MINUTE,
+      endMs: NOW + 30 * MINUTE,
+    });
+    const tomorrow = event({
+      uid: 'quotidien',
+      recurrenceId: '20260804T073000Z',
+      startMs: NOW + 23.5 * HOUR,
+      endMs: NOW + 24.5 * HOUR,
+    });
+
+    expect(selectUpcoming([today, tomorrow], NOW)).toEqual([today, tomorrow]);
+  });
+
+  it("ne garde qu'une fois une même date portée par deux agendas", () => {
+    const once = event({ uid: 'hebdo', recurrenceId: '20260803T090000Z' });
+    const twice = event({ uid: 'hebdo', recurrenceId: '20260803T090000Z' });
 
     expect(selectUpcoming([once, twice], NOW)).toHaveLength(1);
   });

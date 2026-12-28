@@ -69,6 +69,16 @@ describe('calendarQueryBody', () => {
     expect(body).toContain('end="20260804T080000Z"');
     expect(body).toContain('<c:comp-filter name="VEVENT">');
   });
+
+  it('demande au serveur de déplier les séries sur la même fenêtre', () => {
+    // Sans `expand`, une réunion hebdomadaire revient avec la date de sa toute
+    // première occurrence, donc hors de la fenêtre : le panneau restait vide.
+    const body = calendarQueryBody(Date.UTC(2026, 7, 3, 8, 0, 0), Date.UTC(2026, 7, 4, 8, 0, 0));
+
+    expect(body).toContain(
+      '<c:calendar-data><c:expand start="20260803T080000Z" end="20260804T080000Z"/></c:calendar-data>',
+    );
+  });
 });
 
 // Le pont réseau est doublé au niveau de `fetch` : c'est la seule couche que
@@ -130,6 +140,36 @@ describe('fetchUpcoming', () => {
       'https://side/api/user',
       'https://side/dav/calendars/user-1.json?personal=true',
       'https://side/dav/calendars/user-1/user-1',
+    ]);
+  });
+
+  it("rend toutes les dates d'une série, réunies dans un seul objet d'agenda", async () => {
+    const series = REPORT.replace(
+      'END:VEVENT',
+      [
+        'RECURRENCE-ID:20260803T090000Z',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:evt-1',
+        'SUMMARY:COCO',
+        'DTSTART:20260804T090000Z',
+        'DTEND:20260804T100000Z',
+        'X-OPENPAAS-VIDEOCONFERENCE:https://meet.twake-dev.maudet.cloud/mjj-beyv-zai',
+        'RECURRENCE-ID:20260804T090000Z',
+        'END:VEVENT',
+      ].join('\n'),
+    );
+    mockFetch(({ url }) => {
+      if (url.endsWith('/api/user')) return ok(USER);
+      if (url.includes('/dav/calendars/user-1.json')) return ok(CALENDARS);
+      return ok(series);
+    });
+
+    const events = await fetchUpcoming('https://side', 'jeton', Date.UTC(2026, 7, 3, 9, 30, 0));
+
+    expect(events.map((e) => e.startMs)).toEqual([
+      Date.UTC(2026, 7, 3, 9, 0, 0),
+      Date.UTC(2026, 7, 4, 9, 0, 0),
     ]);
   });
 

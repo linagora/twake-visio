@@ -1,4 +1,9 @@
-import { readEvent } from 'src/calendar/ics';
+import { readEvents, type CalendarEvent } from 'src/calendar/ics';
+
+// La plupart des cas ci-dessous ne portent qu'un évènement.
+function readEvent(ics: string): CalendarEvent | null {
+  return readEvents(ics)[0] ?? null;
+}
 
 // Relevé le 2026-08-03 sur `tcalendar-side-service.twake-dev.maudet.cloud`, par
 // un REPORT CalDAV réel. Copié tel quel, jamais réécrit à la main : c'est la
@@ -43,7 +48,81 @@ END:VCALENDAR`;
 const COCO_START_UTC = Date.UTC(2026, 7, 3, 7, 30, 0);
 const COCO_END_UTC = Date.UTC(2026, 7, 3, 9, 0, 0);
 
-describe('readEvent', () => {
+// Une réunion quotidienne telle que le serveur la rend sous `<c:expand>` : un
+// VEVENT par date, en UTC, sans RRULE ni VTIMEZONE (`VCalendar::expand` de
+// sabre/vobject). La seconde date a été déplacée d'une heure : `RECURRENCE-ID`
+// garde l'heure d'origine.
+const EXPANDED = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Sabre//Sabre VObject 4.5.4//EN
+BEGIN:VEVENT
+UID:point-quotidien
+DTSTART:20260803T080000Z
+DTEND:20260803T083000Z
+SUMMARY:Point quotidien
+STATUS:CONFIRMED
+X-OPENPAAS-VIDEOCONFERENCE:https://meet.twake-dev.maudet.cloud/aaa-bbb-ccc
+RECURRENCE-ID:20260803T080000Z
+END:VEVENT
+BEGIN:VEVENT
+UID:point-quotidien
+DTSTART:20260804T090000Z
+DTEND:20260804T093000Z
+SUMMARY:Point déplacé
+STATUS:TENTATIVE
+X-OPENPAAS-VIDEOCONFERENCE:https://meet.twake-dev.maudet.cloud/aaa-bbb-ccc
+RECURRENCE-ID:20260804T080000Z
+END:VEVENT
+END:VCALENDAR`;
+
+describe('readEvents', () => {
+  it('rend une réunion par date quand le serveur déplie une série', () => {
+    expect(readEvents(EXPANDED).map((e) => [e.uid, e.summary, e.startMs, e.recurrenceId])).toEqual([
+      ['point-quotidien', 'Point quotidien', Date.UTC(2026, 7, 3, 8), '20260803T080000Z'],
+      ['point-quotidien', 'Point déplacé', Date.UTC(2026, 7, 4, 9), '20260804T080000Z'],
+    ]);
+  });
+
+  it('ne donne aucune date de série à une réunion unique', () => {
+    expect(readEvents(REAL).map((e) => e.recurrenceId)).toEqual([null]);
+  });
+
+  it('écarte une date annulée, et garde les autres', () => {
+    // Un agenda garde les réunions annulées par leur organisateur : les montrer
+    // enverrait quelqu'un dans un salon vide.
+    const cancelled = EXPANDED.replace('STATUS:TENTATIVE', 'STATUS:CANCELLED');
+
+    expect(readEvents(cancelled).map((e) => e.summary)).toEqual(['Point quotidien']);
+  });
+
+  it("ne prend pas le texte d'un rappel pour celui de la réunion", () => {
+    // Un VALARM vit DANS le VEVENT, avec ses propres SUMMARY, DESCRIPTION et
+    // DURATION. Placé ici avant la description de la réunion : ce qui le suit
+    // doit encore être lu.
+    const withAlarm = REAL.split('\n')
+      .filter(
+        (line) =>
+          !line.startsWith('X-OPENPAAS-VIDEOCONFERENCE') &&
+          !line.startsWith('CONFERENCE') &&
+          !line.startsWith('DTEND'),
+      )
+      .join('\n')
+      .replace(
+        'DESCRIPTION:Join',
+        'BEGIN:VALARM\nTRIGGER:-PT15M\nDURATION:PT5M\nSUMMARY:Rappel\nEND:VALARM\nDESCRIPTION:Join',
+      )
+      .replace(
+        'END:VEVENT',
+        'BEGIN:VALARM\nTRIGGER:-PT5M\nDESCRIPTION:Rappel automatique\nEND:VALARM\nEND:VEVENT',
+      );
+
+    expect(readEvent(withAlarm)).toMatchObject({
+      summary: 'COCO',
+      endMs: COCO_START_UTC + 3600000,
+      meetUrl: 'https://meet.twake-dev.maudet.cloud/mjj-beyv-zai',
+    });
+  });
+
   it('lit un évènement réel du serveur, fuseau nommé compris', () => {
     const event = readEvent(REAL);
 
@@ -60,13 +139,9 @@ describe('readEvent', () => {
     expect(readEvent(REAL)?.endMs).toBe(COCO_END_UTC);
   });
 
-  // PAS de test « ne lit pas le DTSTART du VTIMEZONE ». Il a été écrit, et il
-  // était VERT DANS LES DEUX ÉTATS : le parseur garde la DERNIÈRE occurrence
-  // de DTSTART, donc celle du VEVENT écrase celle de 1970 même sans la garde
-  // `inEvent`. Retirer cette garde ne rougissait rien.
-  //
-  // Le piège reste couvert : le test de conversion ci-dessus épingle l'instant
-  // exact, et un parseur qui lirait `19700329T020000` le fait échouer.
+  // Le VTIMEZONE de cet ICS porte ses propres `DTSTART`, ancrés en 1970. Pas de
+  // test à part : celui-ci épingle l'instant exact, et un parseur qui lirait
+  // `19700329T020000` le fait échouer.
 
   it('préfère X-OPENPAAS-VIDEOCONFERENCE aux autres porteurs du lien', () => {
     // L'ICS réel porte le même lien à TROIS endroits : la propriété dédiée,
@@ -96,6 +171,30 @@ describe('readEvent', () => {
       .join('\n');
 
     expect(readEvent(without)?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/mjj-beyv-zai');
+  });
+
+  describe('le lieu', () => {
+    // Des réunions réelles de la production ne portent leur lien que là.
+    const withLocation = (location: string): string =>
+      REAL.split('\n')
+        .filter(
+          (line) =>
+            !line.startsWith('X-OPENPAAS-VIDEOCONFERENCE') && !line.startsWith('CONFERENCE'),
+        )
+        .join('\n')
+        .replace('SUMMARY:COCO', `SUMMARY:COCO\nLOCATION:${location}`);
+
+    it('porte le lien, et passe avant une URL citée dans la description', () => {
+      const event = readEvent(withLocation('https://meet.twake-dev.maudet.cloud/ddd-eeee-fff'));
+
+      expect(event?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/ddd-eeee-fff');
+    });
+
+    it('est ignoré quand il nomme une salle', () => {
+      const event = readEvent(withLocation('Salle Ada\\, 2e étage'));
+
+      expect(event?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/mjj-beyv-zai');
+    });
   });
 
   it('rend null quand aucun lien de visioconférence ne figure', () => {
