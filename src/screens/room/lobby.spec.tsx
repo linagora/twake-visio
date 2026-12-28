@@ -499,6 +499,54 @@ describe("LobbyScreen, chemin d'admission", () => {
     expect(entry).toHaveBeenCalledTimes(3);
   });
 
+  // Le salon n'existe pas, ou plus : personne n'y fera jamais entrer personne.
+  const GONE = [
+    ['introuvable', { kind: 'not-found' }, 'error.notFound'],
+    ['supprimée', { kind: 'gone' }, 'error.roomDeleted'],
+  ] as const;
+
+  it.each(GONE)('dit la réunion %s dès la première demande', async (_label, error, message) => {
+    const entry = jest.spyOn(rooms, 'requestEntry').mockResolvedValue({ ok: false, error });
+
+    await render(<LobbyScreen />);
+
+    await waitFor(() => expect(screen.getByText(message)).toBeTruthy());
+    await tick();
+    expect(entry).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(GONE)('cesse d’attendre une réunion %s', async (_label, error, message) => {
+    const entry = jest
+      .spyOn(rooms, 'requestEntry')
+      .mockResolvedValueOnce({ ok: true, value: WAITING })
+      .mockResolvedValue({ ok: false, error });
+
+    await render(<LobbyScreen />);
+    await waitFor(() => expect(screen.getByTestId('lobby-waiting')).toBeTruthy());
+    await tick();
+
+    expect(screen.getByText(message)).toBeTruthy();
+    expect(screen.queryByTestId('lobby-waiting')).toBe(null);
+    await tick();
+    expect(entry).toHaveBeenCalledTimes(2);
+  });
+
+  // Un 404 qui n'est pas du JSON vient d'un intermédiaire, pas du salon : une
+  // page de proxy pendant un redémarrage ne doit pas éjecter la file.
+  it("garde sa place quand c'est la route qui manque, pas la réunion", async () => {
+    jest
+      .spyOn(rooms, 'requestEntry')
+      .mockResolvedValueOnce({ ok: true, value: WAITING })
+      .mockResolvedValue({ ok: false, error: { kind: 'missing-route' } });
+
+    await render(<LobbyScreen />);
+    await waitFor(() => expect(screen.getByTestId('lobby-waiting')).toBeTruthy());
+    await tick();
+
+    expect(screen.getByTestId('lobby-waiting')).toBeTruthy();
+    expect(screen.queryByTestId('lobby-error')).toBe(null);
+  });
+
   // La polarité fausse : une admission SANS jeton ne met rien de côté. Le
   // serveur ne devrait pas produire ce cas, mais `EntryOutcome` type les deux
   // champs en `string | null` — les ignorer laisserait passer un accès dont le

@@ -26,7 +26,12 @@ type LobbyState =
   | { kind: 'denied' }
   | { kind: 'failed'; message: FailureMessage };
 
-type FailureMessage = 'error.network' | 'error.unauthorized' | 'error.badRequest';
+type FailureMessage =
+  | 'error.network'
+  | 'error.unauthorized'
+  | 'error.badRequest'
+  | 'error.notFound'
+  | 'error.roomDeleted';
 
 // `request-entry` est fait pour être rappelé — « if waiting, refresh timeout
 // to maintain position » — et porte à lui seul l'admission, le refus et le
@@ -78,11 +83,32 @@ function isBadRequest(error: ApiError): boolean {
 }
 
 function computeFailureMessage(error: ApiError): FailureMessage {
-  if (error.kind === 'unauthorized') return 'error.unauthorized';
-  // La réponse est ARRIVÉE : « connexion impossible » enverrait chercher une
-  // panne de réseau qui n'existe pas.
-  if (isBadRequest(error)) return 'error.badRequest';
-  return 'error.network';
+  switch (error.kind) {
+    case 'unauthorized':
+      return 'error.unauthorized';
+    case 'not-found':
+      return 'error.notFound';
+    case 'gone':
+      return 'error.roomDeleted';
+    default:
+      // La réponse est ARRIVÉE : « connexion impossible » enverrait chercher
+      // une panne de réseau qui n'existe pas.
+      return isBadRequest(error) ? 'error.badRequest' : 'error.network';
+  }
+}
+
+// Ce que réessayer ne réparera pas : la session a expiré, la demande est
+// refusée, ou il n'y a pas de salon où entrer. Le reste passe — un réseau
+// coupé, un serveur qui redémarre — et la personne garde sa place.
+function isFinal(error: ApiError): boolean {
+  switch (error.kind) {
+    case 'unauthorized':
+    case 'not-found':
+    case 'gone':
+      return true;
+    default:
+      return isBadRequest(error);
+  }
 }
 
 export function LobbyScreen(): React.ReactElement {
@@ -222,10 +248,8 @@ export function LobbyScreen(): React.ReactElement {
         setState({ kind: 'no-moderator' });
         return;
       }
-      // Une coupure passagère ne doit pas éjecter quelqu'un de la file. Une
-      // session expirée et un 400 sans identifiant, eux, ne se répareront pas
-      // en réessayant : l'écran le dit et s'arrête.
-      if (awaitingAdmission && error.kind !== 'unauthorized' && !isBadRequest(error)) return;
+      // Une coupure passagère ne doit pas éjecter quelqu'un de la file.
+      if (awaitingAdmission && !isFinal(error)) return;
       stop();
       setState({ kind: 'failed', message: computeFailureMessage(error) });
     };
