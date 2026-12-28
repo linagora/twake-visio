@@ -25,6 +25,7 @@ const HOUR = 3600000;
 function event(uid: string, startMs: number, summary = 'COCO'): CalendarEvent {
   return {
     uid,
+    recurrenceId: null,
     summary,
     startMs,
     endMs: startMs + HOUR,
@@ -167,6 +168,18 @@ describe('UpcomingMeetings', () => {
 
       expect(onJoin).toHaveBeenCalledTimes(1);
       expect(onJoin).toHaveBeenCalledWith(second);
+    });
+
+    it("« Rejoindre » remonte la BONNE date d'une série, dont l'uid est commun", async () => {
+      const onJoin = jest.fn();
+      const today = { ...event('point', NOW + HOUR), recurrenceId: '20260803T090000Z' };
+      const tomorrow = { ...event('point', NOW + 23 * HOUR), recurrenceId: '20260804T070000Z' };
+      await renderPanel([today, tomorrow], { onJoin });
+
+      await fireEvent.press(screen.getByTestId('upcoming-join-point:20260804T070000Z'));
+
+      expect(onJoin).toHaveBeenCalledTimes(1);
+      expect(onJoin).toHaveBeenCalledWith(tomorrow);
     });
 
     it("l'icône agenda remonte CET évènement, et ne rejoint rien", async () => {

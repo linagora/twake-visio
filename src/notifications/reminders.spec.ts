@@ -17,6 +17,7 @@ const HOSTS = ['meet.twake-dev.maudet.cloud'];
 function event(overrides: Partial<CalendarEvent> = {}): CalendarEvent {
   return {
     uid: 'u',
+    recurrenceId: null,
     summary: 'Réunion',
     startMs: NOW + 2 * HOUR,
     endMs: NOW + 3 * HOUR,
@@ -126,6 +127,18 @@ describe('planReminders', () => {
         startMs: NOW + 3 * HOUR,
         slug: 'aaa-bbb-ccc',
       });
+    });
+
+    it("donne à chaque date d'une série son propre identifiant", () => {
+      // Deux rappels de même identifiant : le second remplacerait le premier.
+      const dates = ['20260803T100000Z', '20260804T070000Z'].map((recurrenceId, i) =>
+        event({ uid: 'point', recurrenceId, startMs: NOW + (2 + i * 21) * HOUR }),
+      );
+
+      expect(planReminders(dates, 15, NOW, HOSTS).map((r) => r.id)).toEqual([
+        'reminder:point:20260803T100000Z',
+        'reminder:point:20260804T070000Z',
+      ]);
     });
   });
 });

@@ -1,6 +1,6 @@
 import { REQUEST_TIMEOUT_MS } from 'src/constants';
 import { siblingHost } from 'src/calendar/hosts';
-import { readEvent, type CalendarEvent } from 'src/calendar/ics';
+import { readEvents, type CalendarEvent } from 'src/calendar/ics';
 import { WINDOW_AHEAD_MS, WINDOW_BEHIND_MS } from 'src/calendar/upcoming';
 
 /**
@@ -22,14 +22,20 @@ function caldavTime(ms: number): string {
     .replace(/\.\d{3}Z$/, 'Z');
 }
 
+/**
+ * `expand` fait déplier les séries par le SERVEUR, sur la même fenêtre. Sans lui,
+ * le filtre retient bien une réunion hebdomadaire, mais elle revient avec la date
+ * de sa toute première occurrence, et l'accueil l'écarte comme passée.
+ */
 export function calendarQueryBody(startMs: number, endMs: number): string {
+  const range = `start="${caldavTime(startMs)}" end="${caldavTime(endMs)}"`;
   return (
     '<?xml version="1.0" encoding="utf-8" ?>' +
     '<c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">' +
-    '<d:prop><d:getetag/><c:calendar-data/></d:prop>' +
+    `<d:prop><d:getetag/><c:calendar-data><c:expand ${range}/></c:calendar-data></d:prop>` +
     '<c:filter><c:comp-filter name="VCALENDAR">' +
     '<c:comp-filter name="VEVENT">' +
-    `<c:time-range start="${caldavTime(startMs)}" end="${caldavTime(endMs)}"/>` +
+    `<c:time-range ${range}/>` +
     '</c:comp-filter></c:comp-filter></c:filter>' +
     '</c:calendar-query>'
   );
@@ -120,8 +126,7 @@ function readReport(xml: string): readonly CalendarEvent[] {
   CALENDAR_DATA.lastIndex = 0;
   let match = CALENDAR_DATA.exec(xml);
   while (match !== null) {
-    const event = readEvent(unescapeXml(match[1] ?? ''));
-    if (event !== null) events.push(event);
+    events.push(...readEvents(unescapeXml(match[1] ?? '')));
     match = CALENDAR_DATA.exec(xml);
   }
   return events;

@@ -28,7 +28,8 @@ L'application refait ce que fait le widget, appel pour appel :
 
 1. `GET {side}/api/user` → `_id`
 2. `GET {side}/dav/calendars/{uid}.json?personal=true` → agendas, via `_embedded['dav:calendar'][].\_links.self.href`
-3. Par agenda : `REPORT` CalDAV (corps XML `calendar-query`) sur la fenêtre voulue
+3. Par agenda : `REPORT` CalDAV (corps XML `calendar-query`) sur la fenêtre voulue, avec
+   `<c:expand>` pour que le serveur rende une réunion par date d'une série
 4. Filtrage : ne garder que les évènements portant un lien meet
 
 Le coût est réel — XML et iCalendar embarqués — et il est **cerné** : une seule fonction rend

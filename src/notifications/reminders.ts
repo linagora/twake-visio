@@ -1,4 +1,4 @@
-import type { CalendarEvent } from 'src/calendar/ics';
+import { occurrenceKey, type CalendarEvent } from 'src/calendar/ics';
 import { selectWindow } from 'src/calendar/upcoming';
 import { parseMeetingLink } from 'src/navigation/deepLinks';
 
@@ -21,12 +21,13 @@ export type Reminder = {
   readonly slug: string;
 };
 
-// L'identifiant est dérivé de l'`uid` de l'évènement, donc stable d'une
-// programmation à l'autre. Il ne sert pas à retrouver un rappel — on annule
-// tout puis on repose — mais à rendre les journaux lisibles quand un rappel se
-// déclenche au mauvais moment.
-export function reminderId(uid: string): string {
-  return `reminder:${uid}`;
+// L'identifiant est dérivé de celui de la réunion (`occurrenceKey`), donc stable
+// d'une programmation à l'autre et propre à chaque date d'une série : deux
+// rappels de même identifiant se remplaceraient. Il ne sert pas à retrouver un
+// rappel — on annule tout puis on repose — mais à rendre les journaux lisibles
+// quand un rappel se déclenche au mauvais moment.
+export function reminderId(key: string): string {
+  return `reminder:${key}`;
 }
 
 /**
@@ -73,7 +74,7 @@ export function planReminders(
     if (fireAtMs <= now) continue;
 
     plan.push({
-      id: reminderId(event.uid),
+      id: reminderId(occurrenceKey(event)),
       fireAtMs,
       title: event.summary,
       startMs: event.startMs,

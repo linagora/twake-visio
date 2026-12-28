@@ -1,4 +1,4 @@
-import type { CalendarEvent } from 'src/calendar/ics';
+import { occurrenceKey, type CalendarEvent } from 'src/calendar/ics';
 
 // La fenêtre reprend celle du widget web : une heure derrière, vingt-quatre
 // devant.
@@ -44,8 +44,9 @@ export function selectWindow(
     if (event.startMs >= ahead) continue;
 
     // Un évènement partagé arrive une fois par agenda qui le porte.
-    if (seen.has(event.uid)) continue;
-    seen.add(event.uid);
+    const key = occurrenceKey(event);
+    if (seen.has(key)) continue;
+    seen.add(key);
 
     kept.push(event);
   }
