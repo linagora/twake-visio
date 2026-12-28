@@ -37,11 +37,13 @@ export type AudioDeviceChoice = {
   readonly ordinal: number | null;
 };
 
-// Les seules catégories qu'on choisit d'office. Le haut-parleur et l'écouteur
-// en sont ABSENTS à dessein : arbitrer entre eux n'est pas la question posée, et
-// le système le fait déjà. On ne pose une route que pour corriger un tort
-// constaté — un casque sur la tête et le son ailleurs.
-const HEADSET_KINDS: readonly AudioOutputKind[] = ['bluetooth', 'headset'];
+// Ce qu'on choisit d'office, dans l'ordre : le casque qu'on porte, sinon le
+// haut-parleur. L'écouteur en est ABSENT à dessein : c'est ce qu'Android prend
+// laissé seul, comme au téléphone, et une réunion ne se tient pas à l'oreille.
+// Il reste offert dans la feuille de sortie audio.
+//
+// Même ordre qu'AudioSwitch sous Android 12 (`AudioSwitchManager.java:121-124`).
+const PREFERRED_KINDS: readonly AudioOutputKind[] = ['bluetooth', 'headset', 'speaker'];
 
 /**
  * L'appareil vers lequel router quand personne n'a encore choisi, ou `null`
@@ -64,7 +66,7 @@ const HEADSET_KINDS: readonly AudioOutputKind[] = ['bluetooth', 'headset'];
 export function preferredAudioDevice(
   devices: readonly AudioDeviceChoice[],
 ): AudioDeviceChoice | null {
-  for (const kind of HEADSET_KINDS) {
+  for (const kind of PREFERRED_KINDS) {
     const found = devices.find((device) => device.kind === kind);
     if (found !== undefined) return found;
   }

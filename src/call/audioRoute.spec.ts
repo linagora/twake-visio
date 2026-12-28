@@ -146,11 +146,7 @@ describe('startAudioRoute', () => {
     expect(order).toEqual(['acquire', 'list', 'select:3']);
   });
 
-  it("ne pose aucune route quand aucun casque n'est disponible", async () => {
-    // La seconde polarité : sans casque, on laisse le système décider. Poser
-    // une route ici arbitrerait entre écouteur et haut-parleur, ce que personne
-    // n'a demandé — et un `setCommunicationDevice` est un choix MANUEL pour
-    // Android, qu'on ne défait qu'en le vidant.
+  it("route vers le haut-parleur quand aucun casque n'est disponible", async () => {
     const native = fakeNative({
       listDevices: jest.fn(async () => [
         { id: 1, type: 1, name: 'Pixel 10 Pro Fold' },
@@ -161,8 +157,8 @@ describe('startAudioRoute', () => {
 
     await startAudioRoute();
 
-    expect(native.acquire).toHaveBeenCalledTimes(1);
-    expect(native.selectDevice).not.toHaveBeenCalled();
+    expect(native.selectDevice).toHaveBeenCalledTimes(1);
+    expect(native.selectDevice).toHaveBeenCalledWith(2);
   });
 
   it("ne route rien sur le chemin AudioSwitch, qui s'en charge lui-même", async () => {
@@ -191,7 +187,7 @@ describe('routeToPreferredDevice', () => {
     expect(native.selectDevice).toHaveBeenCalledWith(4);
   });
 
-  it("rend false, sans rien poser, quand aucun casque n'est disponible", async () => {
+  it("rend false, sans rien poser, quand il n'y a que l'écouteur", async () => {
     const native = fakeNative({
       listDevices: jest.fn(async () => [{ id: 1, type: 1, name: 'Pixel 10 Pro Fold' }]),
     });
@@ -273,6 +269,25 @@ describe('watchPreferredDevice', () => {
     await flush();
 
     expect(native.selectDevice).toHaveBeenCalledWith(4);
+  });
+
+  it('repasse sur le haut-parleur quand on débranche le casque', async () => {
+    const speaker = { id: 2, type: 2, name: 'Pixel 10 Pro Fold' };
+    const native = fakeNative({
+      listDevices: jest
+        .fn()
+        .mockResolvedValueOnce([speaker, { id: 4, type: 7, name: 'Jabra Evolve3 85' }])
+        .mockResolvedValue([speaker]),
+    });
+    mockNativeHolder.current = native;
+
+    watchPreferredDevice(() => false);
+    listenerOf(native)();
+    await flush();
+    listenerOf(native)();
+    await flush();
+
+    expect(jest.mocked(native.selectDevice).mock.calls).toEqual([[4], [2]]);
   });
 
   it('ne touche à rien quand la personne a choisi sa sortie à la main', async () => {
