@@ -245,6 +245,29 @@ describe('fetchUpcoming', () => {
 
     expect(events.map((e) => e.summary)).toEqual(['COCO']);
   });
+
+  // Rendre une liste vide annoncerait « Aucune réunion prévue » à quelqu'un dont
+  // l'agenda est seulement en panne.
+  it.each([
+    ['refuse', () => ({ ok: false, status: 503 }) as Response, '503'],
+    [
+      'ne répond pas',
+      () => {
+        throw new TypeError('Network request failed');
+      },
+      'Network request failed',
+    ],
+  ] as const)('jette quand AUCUN agenda ne rend rien (%s)', async (_label, answer, message) => {
+    mockFetch(({ url }) => {
+      if (url.endsWith('/api/user')) return ok(USER);
+      if (url.includes('/dav/calendars/user-1.json')) return ok(CALENDARS);
+      return answer();
+    });
+
+    await expect(
+      fetchUpcoming('https://side', 'jeton', Date.UTC(2026, 7, 3, 8, 0, 0)),
+    ).rejects.toThrow(message);
+  });
 });
 
 // L'autre bout du contrat gardé par `useUpcoming.spec.ts` : ce crochet ne
@@ -261,6 +284,18 @@ describe('httpStatusOf', () => {
 
     expect(httpStatusOf(error)).toBe(401);
     expect(httpStatusOf(new Error('réseau'))).toBeNull();
+  });
+
+  it("le porte aussi quand c'est l'agenda qui refuse, et non le service", async () => {
+    mockFetch(({ url }) => {
+      if (url.endsWith('/api/user')) return ok(USER);
+      if (url.includes('/dav/calendars/user-1.json')) return ok(CALENDARS);
+      return { ok: false, status: 401 } as Response;
+    });
+
+    const error = await fetchUpcoming('https://side', 'jeton', 0).catch((e: unknown) => e);
+
+    expect(httpStatusOf(error)).toBe(401);
   });
 
   it('distingue les codes entre eux', async () => {

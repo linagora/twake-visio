@@ -61,14 +61,16 @@ export function httpStatusOf(error: unknown): number | null {
   return typeof status === 'number' ? status : null;
 }
 
+function httpError(url: string, status: number): Error {
+  return Object.assign(new Error(`${url}: ${status}`), { status });
+}
+
 async function getJson(url: string, token: string): Promise<unknown> {
   const response = await fetch(url, {
     headers: authHeaders(token),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
-  if (!response.ok) {
-    throw Object.assign(new Error(`${url}: ${response.status}`), { status: response.status });
-  }
+  if (!response.ok) throw httpError(url, response.status);
   return (await response.json()) as unknown;
 }
 
@@ -132,6 +134,25 @@ function readReport(xml: string): readonly CalendarEvent[] {
   return events;
 }
 
+async function fetchReport(
+  url: string,
+  token: string,
+  body: string,
+): Promise<readonly CalendarEvent[]> {
+  const response = await fetch(url, {
+    method: 'REPORT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/xml; charset=utf-8',
+      Depth: '1',
+    },
+    body,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+  if (!response.ok) throw httpError(url, response.status);
+  return readReport(await response.text());
+}
+
 /**
  * Les évènements de la fenêtre, tous agendas confondus.
  *
@@ -143,7 +164,9 @@ function readReport(xml: string): readonly CalendarEvent[] {
  * Jette sur l'échec des DEUX premiers appels : sans identifiant ni agenda il
  * n'y a rien à montrer, et l'appelant traduit cela en « pas de calendrier ici ».
  * Un agenda qui refuse son REPORT est en revanche ignoré — un agenda partagé
- * peut être illisible sans que les autres le soient.
+ * peut être illisible sans que les autres le soient. S'ils échouent TOUS, on
+ * jette aussi : une liste vide dirait « rien de prévu » là où rien n'a été lu,
+ * et ferait retirer les rappels déjà posés (`src/notifications/job.ts`).
  */
 export async function fetchUpcoming(
   base: string,
@@ -160,26 +183,18 @@ export async function fetchUpcoming(
 
   const body = calendarQueryBody(now - WINDOW_BEHIND_MS, now + WINDOW_AHEAD_MS);
 
+  const failures: unknown[] = [];
   const perCalendar = await Promise.all(
     paths.map(async (path) => {
       try {
-        const response = await fetch(`${base}${path}`, {
-          method: 'REPORT',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/xml; charset=utf-8',
-            Depth: '1',
-          },
-          body,
-          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        });
-        if (!response.ok) return [];
-        return readReport(await response.text());
-      } catch {
+        return await fetchReport(`${base}${path}`, token, body);
+      } catch (error: unknown) {
+        failures.push(error);
         return [];
       }
     }),
   );
+  if (failures.length === paths.length) throw failures[0];
 
   return perCalendar.flat();
 }
