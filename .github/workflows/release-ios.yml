@@ -62,10 +62,12 @@ jobs:
             exit 1
           fi
 
+      # La même version que `ci.yml` : une dépendance qui abandonne une version de
+      # Node doit casser en CI, pas le jour du tag.
       - name: Node.js
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Dépendances JavaScript
@@ -97,7 +99,7 @@ jobs:
       - name: Ruby (fastlane)
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.2'
+          ruby-version: '3.4'
           bundler-cache: true
 
       # Les certificats et profils `match` vivent dans un dépôt git privé ;
