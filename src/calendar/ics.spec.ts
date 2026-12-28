@@ -195,6 +195,56 @@ describe('readEvents', () => {
 
       expect(event?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/mjj-beyv-zai');
     });
+
+    it("cède la place à la description quand il ne porte qu'un plan d'accès", () => {
+      const event = readEvent(withLocation('https://plan.example/?q=Paris'));
+
+      expect(event?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/mjj-beyv-zai');
+    });
+  });
+
+  describe('une description qui cite plusieurs liens', () => {
+    const withDescription = (description: string): string =>
+      REAL.split('\n')
+        .filter(
+          (line) =>
+            !line.startsWith('X-OPENPAAS-VIDEOCONFERENCE') && !line.startsWith('CONFERENCE'),
+        )
+        .map((line) => (line.startsWith('DESCRIPTION') ? `DESCRIPTION:${description}` : line))
+        .join('\n');
+
+    // Relevé sur un agenda réel : une invitation Teams sur dix cite un autre lien
+    // avant celui de la réunion, sa page d'aide ou un document. Le dernier de
+    // ceux-ci commence comme un code de réunion, sans en être un.
+    const OTHERS = [
+      'https://aka.ms/JoinTeamsMeeting',
+      'https://teams.microsoft.com/meetingOptions/?id=1',
+      'https://example.org/les-amis-des-arts',
+    ].join('\\n');
+
+    it.each([
+      ['Teams', 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0'],
+      ['Teams, forme courte', 'https://teams.microsoft.com/meet/123456789012?p=abc'],
+      ['Zoom', 'https://acme.zoom.us/j/12345678901?pwd=abc.1'],
+      ['Google Meet', 'https://meet.google.com/abc-defg-hij'],
+      ['une autre instance de Meet', 'https://visio.example.org/abc-defg-hij?lang=fr'],
+    ])('donne celui de la réunion : %s', (_service, link) => {
+      expect(readEvent(withDescription(`${OTHERS}\\n${link}`))?.meetUrl).toBe(link);
+    });
+
+    it("donne le premier quand aucun service n'est reconnu", () => {
+      // Webex, BigBlueButton et bien d'autres : aucune liste ne serait complète.
+      const event = readEvent(withDescription(`http://bbb.example/b/ada\\n${OTHERS}`));
+
+      expect(event?.meetUrl).toBe('http://bbb.example/b/ada');
+    });
+
+    it('garde entier un lien qui contient une virgule', () => {
+      // RFC 5545 : dans un texte, une virgule est échappée.
+      const event = readEvent(withDescription('https://bbb.example/b/ada\\,lovelace'));
+
+      expect(event?.meetUrl).toBe('https://bbb.example/b/ada,lovelace');
+    });
   });
 
   it('rend null quand aucun lien de visioconférence ne figure', () => {

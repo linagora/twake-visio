@@ -165,7 +165,8 @@ Le gros porte sur `events.ts`, qui est pur :
 
 - parsing ICS : `SUMMARY`, `DTSTART`, `DTEND`, `DURATION` sans `DTEND`, dépliage des lignes
   continuées (RFC 5545), échappements
-- détection du lien : `X-OPENPAAS-VIDEOCONFERENCE` d'abord, puis `URL`, puis `DESCRIPTION`
+- détection du lien : `X-OPENPAAS-VIDEOCONFERENCE`, puis `CONFERENCE`, puis `LOCATION` et
+  `DESCRIPTION`, où le lien d'un service connu passe avant les autres
 - fenêtre : un évènement commencé mais non terminé est GARDÉ, un terminé est jeté — les deux
   polarités, avec une horloge injectée
 - tri et troncature à trois
