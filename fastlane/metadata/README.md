@@ -49,3 +49,7 @@ magasin.
 Le compte de démonstration et le contact pour les examinateurs, la
 confidentialité des données, les pays, le prix, et la classification de Google
 Play. `age_rating.json` ne couvre que celle d'Apple.
+
+L'adresse de la politique de confidentialité s'y saisit aussi pour Google Play.
+Elle doit rester celle que l'application ouvre depuis ses réglages :
+[`PRIVACY.md`](../../PRIVACY.md).
