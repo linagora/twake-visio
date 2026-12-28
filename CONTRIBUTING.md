@@ -16,7 +16,7 @@ une faille de sécurité, n'ouvrez **pas** d'issue : voir [`SECURITY.md`](SECURI
 
 ## Monter l'environnement
 
-**Node 20**, et une **compilation de développement** — Expo Go ne fonctionne
+**Node 22**, et une **compilation de développement** — Expo Go ne fonctionne
 pas, LiveKit exige du code natif. Pour Android, un **JDK 21** : le 24 casse la
 configuration CMake d'AGP et le 17 ne couvre pas Expo 57. Pour iOS, **Xcode 26.4
 au minimum** ; sous 26.3 une source d'Expo SDK 57 ne compile pas.

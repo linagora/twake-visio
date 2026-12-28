@@ -67,7 +67,7 @@ dépôt ».
 
 ## Démarrer
 
-**Prérequis** : Node 20, et une **compilation de développement**, car Expo Go ne
+**Prérequis** : Node 22, et une **compilation de développement**, car Expo Go ne
 fonctionne pas et LiveKit exige du code natif. Pour Android, un **JDK 21** ; le
 24 casse la configuration CMake d'AGP et le 17 ne couvre pas Expo 57. Pour iOS,
 **Xcode 26.4 minimum** ; sous 26.3 une source d'Expo SDK 57 ne compile pas.

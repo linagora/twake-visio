@@ -33,7 +33,7 @@ jobs:
       - name: Node.js
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Dépendances JavaScript
@@ -42,7 +42,7 @@ jobs:
       - name: Ruby (fastlane)
         uses: ruby/setup-ruby@v1
         with:
-          ruby-version: '3.2'
+          ruby-version: '3.4'
           bundler-cache: true
 
       # ÉCRITURE, ici : cette clé doit pouvoir pousser dans le dépôt match.
