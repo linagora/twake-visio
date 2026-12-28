@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RTCView } from '@livekit/react-native-webrtc';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ActivityIndicator, Button } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -38,6 +38,7 @@ import { tokens } from 'src/ui/tokens';
 const BACK_SURFACE = 'rgba(255, 255, 255, 0.08)';
 const CONTROL_SURFACE = 'rgba(255, 255, 255, 0.1)';
 const NAME_SURFACE = 'rgba(255, 255, 255, 0.07)';
+const FOOTER_PADDING = 18;
 
 const styles = StyleSheet.create({
   back: {
@@ -78,7 +79,7 @@ const styles = StyleSheet.create({
     padding: tokens.spacing.md,
   },
   errorText: { color: tokens.color.textDark, fontFamily: tokens.font.bold, fontSize: 16 },
-  footer: { gap: 12, padding: 18 },
+  footer: { gap: 12, padding: FOOTER_PADDING },
   header: { alignItems: 'center', flexDirection: 'row', gap: 12, padding: 18 },
   join: { borderRadius: 16 },
   joinError: {
@@ -383,8 +384,13 @@ export function PrejoinScreen(): React.ReactElement {
   if (room === null) return <ActivityIndicator testID="prejoin-loading" />;
 
   return (
-    <View
-      style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+    // Le champ du nom borde le bas : sans ce rembourrage, un invité le tape
+    // sous le clavier. L'encart du bas est porté par le pied d'écran, comme il
+    // l'est par la barre dans `call.tsx`, d'où `-insets.bottom`.
+    <KeyboardAvoidingView
+      behavior="padding"
+      keyboardVerticalOffset={-insets.bottom}
+      style={[styles.root, { paddingTop: insets.top }]}
       testID="prejoin-root"
     >
       <StatusBar style="light" />
@@ -509,7 +515,10 @@ export function PrejoinScreen(): React.ReactElement {
         visible={effectsOpen}
       />
 
-      <View style={styles.footer}>
+      <View
+        style={[styles.footer, { paddingBottom: FOOTER_PADDING + insets.bottom }]}
+        testID="prejoin-footer"
+      >
         <View style={styles.nameCard}>
           <Text style={styles.nameLabel} testID="prejoin-name-label">
             {t('prejoin.yourName')}
@@ -567,6 +576,6 @@ export function PrejoinScreen(): React.ReactElement {
           </Text>
         )}
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }

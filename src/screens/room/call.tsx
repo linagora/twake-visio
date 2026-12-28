@@ -56,7 +56,6 @@ import { RecordingIndicator } from 'src/screens/room/recordingIndicator';
 import { WaitingBanner } from 'src/screens/room/waitingBanner';
 import { rememberVisitEnd } from 'src/rooms/journal';
 import { readPreferences } from 'src/settings/preferences';
-import { keyboardMode } from 'src/ui/keyboard';
 import { tokens } from 'src/ui/tokens';
 
 // Les seules raisons que l'écran sait dire quand il n'y a pas de séance. Ce
@@ -1095,16 +1094,16 @@ export function CallScreen(): React.ReactElement {
   }
 
   return (
-    // La racine, et non le seul panneau : sur iOS le clavier se superpose à la
-    // fenêtre entière, et rembourrer le panneau seul laisserait la barre de
-    // commandes — donc « quitter » — sous le clavier. Sans clavier ouvert, le
-    // rembourrage vaut zéro et cette vue se comporte exactement comme la `View`
-    // qu'elle remplace. `keyboardMode()` est une VALEUR : c'est ce qui permet à
-    // une spec de rendre les deux branches sans bouchonner `Platform`.
+    // La racine, et non le seul panneau : le clavier se superpose à la fenêtre
+    // entière, et rembourrer le panneau seul laisserait la barre de commandes —
+    // donc « quitter » — sous le clavier. Sans clavier ouvert, le rembourrage
+    // vaut zéro et cette vue se comporte exactement comme la `View` qu'elle
+    // remplace. Android compris : l'app y est en bord à bord, et la fenêtre n'y
+    // rétrécit plus. Voir `src/ui/formSheet.tsx`.
     <KeyboardAvoidingView
       testID="call-root"
       style={[styles.root, { paddingTop: insets.top }]}
-      behavior={keyboardMode() === 'padding' ? 'padding' : undefined}
+      behavior="padding"
     >
       {/* Fond sombre : icônes CLAIRES. Empilé par-dessus la base sombre de
             `app/_layout.tsx`, et dépilé au démontage par le `_propsStack` de

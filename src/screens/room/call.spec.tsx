@@ -3429,11 +3429,7 @@ describe('CallScreen — le chat', () => {
   // `KeyboardAvoidingView` fait de cette prop SUR UN APPAREIL n'est donc pas
   // prouvable ici — mais que le câblage n'ait pas été retiré, si. C'est la
   // cause qu'on garde, pas le symptôme : sans elle, la zone de saisie et le
-  // bouton « quitter » passent sous le clavier sur iOS.
-  //
-  // Le préréglage Jest fixe `Platform.OS` à 'ios', donc c'est la branche
-  // 'padding' que ce fichier rend ; l'autre est gardée dans `keyboard.spec.ts`,
-  // et c'est précisément pourquoi `keyboardMode()` est une VALEUR.
+  // bouton « quitter » passent sous le clavier, sur iOS comme sur Android.
   it('rembourre la racine entière, et non le seul panneau', async () => {
     await renderCall();
 
