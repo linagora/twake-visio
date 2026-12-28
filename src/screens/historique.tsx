@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getActiveAccount } from 'src/auth/accounts';
+import type { TextKey } from 'src/i18n/keys';
 import { listVisits, type MeetingVisit } from 'src/rooms/journal';
 import { AppHeader } from 'src/ui/appHeader';
 import { EmptyState } from 'src/ui/emptyState';
@@ -51,18 +52,30 @@ export function formatVisitMoment(joinedAt: number, language: string): string {
   return `${format(date, 'EEE d MMM', { locale })} · ${time}`;
 }
 
+type DurationLabel = {
+  readonly key: TextKey;
+  readonly params: Record<string, number | string>;
+};
+
 // La durée, quand la visite est close. Rendue en MINUTES entières.
 //
 // Arrondie à la minute supérieure, jamais à zéro : une réunion de quarante
 // secondes a bien eu lieu, et « 0 min » se lit comme une erreur d'affichage.
 // Au-delà de l'heure, « 1 h 05 » plutôt que « 65 min », qui se compte mal.
-export function formatVisitDuration(visit: MeetingVisit): string | null {
+//
+// Une clé et ses paramètres, jamais une phrase : « h » et « min » s'écrivent
+// « ч » et « мин » en russe, « giờ » et « phút » en vietnamien.
+export function formatVisitDuration(visit: MeetingVisit): DurationLabel | null {
   if (visit.endedAt === null) return null;
   const minutes = Math.max(1, Math.round((visit.endedAt - visit.joinedAt) / 60_000));
-  if (minutes < 60) return `${String(minutes)} min`;
+  if (minutes < 60) return { key: 'history.minutes', params: { minutes } };
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return rest === 0 ? `${String(hours)} h` : `${String(hours)} h ${String(rest).padStart(2, '0')}`;
+  if (rest === 0) return { key: 'history.hours', params: { hours } };
+  return {
+    key: 'history.hoursMinutes',
+    params: { hours, minutes: String(rest).padStart(2, '0') },
+  };
 }
 
 export function HistoriqueScreen(): React.ReactElement {
@@ -108,32 +121,34 @@ export function HistoriqueScreen(): React.ReactElement {
               <EmptyState message={t('history.noMatch')} testID="history-no-match" />
             ) : (
               <SurfaceCard testID="history-list">
-                {shown.map((visit) => (
-                  <View key={`${visit.slug}-${visit.joinedAt}`} style={styles.row}>
-                    <InitialsAvatar
-                      name={visit.title}
-                      size="md"
-                      testID={`visit-avatar-${visit.slug}`}
-                    />
-                    <View style={styles.rowText}>
-                      <Text
-                        numberOfLines={1}
-                        style={styles.rowTitle}
-                        testID={`visit-title-${visit.slug}`}
-                      >
-                        {visit.title}
-                      </Text>
-                      <Text style={styles.rowMeta} testID={`visit-meta-${visit.slug}`}>
-                        {[
-                          formatVisitMoment(visit.joinedAt, i18n.language),
-                          formatVisitDuration(visit),
-                        ]
-                          .filter((part) => part !== null)
-                          .join(' · ')}
-                      </Text>
+                {shown.map((visit) => {
+                  const moment = formatVisitMoment(visit.joinedAt, i18n.language);
+                  const duration = formatVisitDuration(visit);
+
+                  return (
+                    <View key={`${visit.slug}-${visit.joinedAt}`} style={styles.row}>
+                      <InitialsAvatar
+                        name={visit.title}
+                        size="md"
+                        testID={`visit-avatar-${visit.slug}`}
+                      />
+                      <View style={styles.rowText}>
+                        <Text
+                          numberOfLines={1}
+                          style={styles.rowTitle}
+                          testID={`visit-title-${visit.slug}`}
+                        >
+                          {visit.title}
+                        </Text>
+                        <Text style={styles.rowMeta} testID={`visit-meta-${visit.slug}`}>
+                          {duration === null
+                            ? moment
+                            : `${moment} · ${t(duration.key, duration.params)}`}
+                        </Text>
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  );
+                })}
               </SurfaceCard>
             )}
           </>
