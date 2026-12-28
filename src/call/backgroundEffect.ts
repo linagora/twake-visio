@@ -40,9 +40,9 @@ type NativeModule = {
 
 const nativeModule = requireOptionalNativeModule<NativeModule>('TwakeSegmentation');
 
-// iOS n'a pas ce module : le pendant Vision reste à écrire. Les écrans
-// n'affichent donc AUCUN panneau d'effets là-bas — une commande qu'on ne peut
-// pas honorer coûte plus cher que son absence.
+// Le module existe sur Android et sur iOS. Là où il manque, les écrans
+// n'affichent AUCUN panneau d'effets — une commande qu'on ne peut pas honorer
+// coûte plus cher que son absence.
 export function areEffectsSupported(): boolean {
   return nativeModule !== null;
 }

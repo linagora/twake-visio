@@ -369,12 +369,6 @@ Trois conséquences, toutes constatées :
 > faute de quoi la substitution fuit vers les suites voisines. Précédents :
 > `joinSheet.spec.tsx` et `pasted.spec.ts`.
 
-**Et `src/screens/server.tsx` porte encore ce défaut**, sur le chemin de
-**connexion** : son `normalizeServerUrl` s'appuie sur le même `try`/`catch`, et
-`new URL('https://mon serveur').origin` rend la chaîne au lieu de jeter. Non
-corrigé — antérieur au mode invité, et hors de son périmètre — mais mesuré et
-commenté à l'endroit du code.
-
 **Et le `PID` du journal caméra distingue trois choses qu'il faut distinguer :**
 
 | ce qu'on lit dans `dumpsys media.camera`                            | ce que c'est                                                      |

@@ -199,8 +199,8 @@ export function PrejoinScreen(): React.ReactElement {
   // DEUX aperçus, et un seul est monté à la fois.
   //
   // Là où le natif existe, la caméra passe par le décorateur d'effets — c'est
-  // la seule façon de VOIR le flou avant d'entrer. Ailleurs (iOS aujourd'hui),
-  // on garde la voie `getUserMedia` d'origine.
+  // la seule façon de VOIR le flou avant d'entrer. Ailleurs, on garde la voie
+  // `getUserMedia` d'origine.
   //
   // Les deux crochets sont appelés inconditionnellement, jamais dans un `if` :
   // `react-hooks/rules-of-hooks` l'exige, et c'est le drapeau `enabled` qui
@@ -474,10 +474,10 @@ export function PrejoinScreen(): React.ReactElement {
                 size={24}
               />
             </Pressable>
-            {/* Masqué là où le natif n'existe pas — iOS attend son pendant
-                Vision. Une commande qu'on ne peut pas honorer coûte plus cher
-                que son absence. Cette garde a SAUTÉ en regroupant les boutons,
-                et rien ne l'a dit : aucun test ne la couvrait. */}
+            {/* Masqué là où le natif n'existe pas : une commande qu'on ne peut
+                pas honorer coûte plus cher que son absence. Cette garde a SAUTÉ
+                en regroupant les boutons, et rien ne l'a dit : aucun test ne la
+                couvrait. */}
             {effectsOn ? (
               <Pressable
                 accessibilityLabel={t('effects.open')}

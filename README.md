@@ -32,7 +32,7 @@ MLKit Selfie Segmentation sur Android et Vision
 téléphone pour être segmentée.
 
 **Modération** : admettre ou refuser à l'entrée, couper le micro d'un
-participant, l'exclure, le passer administrateur.
+participant, l'exclure, le passer administrateur ou lui retirer ce rôle.
 
 **Autour** : création de salon avec le niveau d'accès expliqué en clair,
 historique, prochaines réunions tirées de l'agenda, réglages (langue, caméra et
@@ -43,9 +43,10 @@ italien, russe, vietnamien.
 
 ## État
 
-`v0.8.0` est la première version destinée aux magasins. Elle est distribuée en
-test, par TestFlight côté Apple et Firebase App Distribution côté Android, et
-n'est **pas encore publiée** sur l'App Store ni sur Google Play.
+L'application est distribuée **en test** : TestFlight côté Apple, Firebase App
+Distribution et la piste de test interne de Google Play côté Android. Elle n'est
+**pas encore publiée** sur l'App Store ni sur Google Play. Les versions se lisent
+sur la page des [releases](https://github.com/linagora/twake-visio/releases).
 
 ## Serveur requis
 
@@ -55,10 +56,8 @@ réunion, et le schéma `X-LiveKit-Token` pour le jeton de salle
 [`linto-ai/meet`](https://github.com/linto-ai/meet), offre les deux à partir de
 la v1.27.
 
-L'amont, [`suitenumerique/meet`](https://github.com/suitenumerique/meet), n'a
-publié `join/` dans aucune version au 2026-11-20 : la route se trouve sur sa
-branche principale. Il publie en revanche le schéma `X-LiveKit-Token`, depuis la
-v1.35.0.
+L'amont, [`suitenumerique/meet`](https://github.com/suitenumerique/meet), publie
+les deux depuis la v1.38.0. L'application est essayée contre le fork LinTO.
 
 Face à un serveur qui n'offre pas `join/`, l'application ne se rabat sur rien :
 elle dit que ce serveur est trop ancien pour elle. La déclaration du client OIDC,
@@ -100,7 +99,7 @@ appareil.
 ## Vérifications
 
 ```bash
-npm test        # 99 fichiers de spec, ~1500 tests
+npm test
 npm run typecheck
 npm run lint
 ```
@@ -195,7 +194,6 @@ sous licence MIT ; ce client mobile est un travail distinct, sous AGPL.
 
 - [`suitenumerique/meet`](https://github.com/suitenumerique/meet), le serveur
   amont
-- [`linto-ai/meet`](https://github.com/linto-ai/meet), son fork LinTO, qui offre
-  `join/`
+- [`linto-ai/meet`](https://github.com/linto-ai/meet), son fork LinTO
 - [LiveKit](https://livekit.io), le transport temps réel
 - [Expo](https://expo.dev), SDK 57 et React Native 0.86
