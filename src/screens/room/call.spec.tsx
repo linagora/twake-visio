@@ -191,8 +191,8 @@ function presentingParticipant(identity: string, name: string): unknown {
 
 // Un participant distant minimal, du même contrat que `readParticipant` dans
 // `src/call/participants` attend d'un `Participant` LiveKit — même convention
-// que le `person()` de `useCallLayout.spec.ts`. `attributes` par défaut à `{}` :
-// la plupart des tests de ce fichier ne portent pas sur la main levée.
+// que le `person()` de `useCallLayout.spec.ts`. `attributes` s'ajoute à ce que le
+// jeton du serveur meet porte toujours, ici pour une personne connectée.
 function remoteParticipant(
   identity: string,
   name: string,
@@ -203,7 +203,7 @@ function remoteParticipant(
     name,
     isLocal: false,
     isSpeaking: false,
-    attributes,
+    attributes: { is_authenticated: 'true', room_role: 'member', ...attributes },
     // Un micro publié : c'est le cas ordinaire d'une personne en séance, et
     // c'est ce qui rend « Couper le micro » disponible — le serveur exige le
     // `track_sid`, donc l'action n'a pas de sens sans publication. Les tests
