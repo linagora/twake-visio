@@ -30,9 +30,11 @@ const styles = StyleSheet.create({
 // sur appareil : moins d'une seconde, mais un écran d'erreur au beau milieu
 // d'une connexion réussie.
 //
-// Il ne fait donc rien et n'a rien à faire : c'est `signIn` qui poursuit, et son
-// `router.replace('/home')` qui recouvre cet écran. Lui donner un rôle — lire le
-// code, échanger le jeton — dupliquerait le flux au lieu de le compléter.
+// Il ne fait donc rien et n'a rien à faire : c'est l'écran qui a appelé `signIn`
+// qui poursuit. Succès, son `router.replace('/home')` recouvre celui-ci ; échec,
+// `useLeaveCallback` ramène à lui, là où l'erreur s'affiche. Donner un rôle à cet
+// écran — lire le code, échanger le jeton — dupliquerait le flux au lieu de le
+// compléter.
 export function CallbackScreen(): React.ReactElement {
   const { t } = useTranslation();
 

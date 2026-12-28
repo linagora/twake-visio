@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { signIn, type LoginError } from 'src/auth/login';
 import { fetchServerUrlForEmail } from 'src/instance/emailResolution';
+import { useLeaveCallback } from 'src/navigation/leaveCallback';
 import { ScreenHeader } from 'src/ui/screenHeader';
 import { tokens } from 'src/ui/tokens';
 
@@ -88,6 +89,7 @@ function computeMessageKey(error: LoginError): string {
 export function ServerScreen(): React.ReactElement {
   const { t } = useTranslation();
   const router = useRouter();
+  const leaveCallback = useLeaveCallback();
   const [email, setEmail] = useState('');
   const [manualServer, setManualServer] = useState('');
   const [manualVisible, setManualVisible] = useState(false);
@@ -105,6 +107,7 @@ export function ServerScreen(): React.ReactElement {
     }
     if (isInstanceError(result.error)) setManualVisible(true);
     setError(t(computeMessageKey(result.error)));
+    leaveCallback('/server');
   };
 
   const handleContinue = async (): Promise<void> => {

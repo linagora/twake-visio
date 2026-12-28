@@ -2,12 +2,13 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button } from 'react-native-paper';
+import { Button, HelperText } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { startGuestSession } from 'src/auth/guest';
 import { signIn } from 'src/auth/login';
 import { DEFAULT_SERVER_URL } from 'src/constants';
+import { useLeaveCallback } from 'src/navigation/leaveCallback';
 import { JoinSheet } from 'src/screens/joinSheet';
 import { BrandTile } from 'src/ui/brandTile';
 import { tokens } from 'src/ui/tokens';
@@ -15,16 +16,28 @@ import { tokens } from 'src/ui/tokens';
 export function WelcomeScreen(): React.ReactElement {
   const { t } = useTranslation();
   const router = useRouter();
+  const leaveCallback = useLeaveCallback();
   const [joinOpen, setJoinOpen] = useState(false);
   // L'hôte visé par une session invité. Initialisé au serveur par défaut, et
   // modifiable depuis l'échappatoire « Changer » de la feuille — Décision 3 du
   // partenaire humain : à la différence de `home.tsx`, cet écran passe
   // `onHostChange`, donc la rangée de serveur s'y rend.
   const [host, setHost] = useState(() => new URL(DEFAULT_SERVER_URL).hostname);
+  const [signInError, setSignInError] = useState<string | null>(null);
 
   const handleSignIn = async (): Promise<void> => {
+    setSignInError(null);
     const result = await signIn(DEFAULT_SERVER_URL);
-    if (result.ok) router.replace('/home');
+    if (result.ok) {
+      router.replace('/home');
+      return;
+    }
+    // Pas de « adresse de serveur invalide » ici, à la différence de `/server` :
+    // personne n'a saisi d'adresse sur cet écran.
+    setSignInError(
+      t(result.error === 'unreachable' ? 'server.unreachable' : 'server.signInFailed'),
+    );
+    leaveCallback('/welcome');
   };
 
   const handleSignUp = (): void => {
@@ -103,6 +116,11 @@ export function WelcomeScreen(): React.ReactElement {
         >
           {t('welcome.signIn')}
         </Button>
+        {signInError !== null ? (
+          <HelperText style={styles.signInError} testID="sign-in-error" type="error">
+            {signInError}
+          </HelperText>
+        ) : null}
         <Button
           mode="text"
           onPress={handleOrgServer}
@@ -161,6 +179,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   root: { backgroundColor: tokens.color.appBackground, flex: 1 },
+  signInError: { textAlign: 'center' },
   tagline: {
     color: tokens.color.textSecondary,
     fontFamily: tokens.font.medium,
