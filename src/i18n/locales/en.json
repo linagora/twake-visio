@@ -1,6 +1,5 @@
 {
   "welcome.signIn": "Sign in",
-  "welcome.signUp": "Sign up",
   "welcome.orgServer": "Sign in with my organization",
   "welcome.joinAsGuest": "I received a meeting link",
   "server.prompt": "Your server address",

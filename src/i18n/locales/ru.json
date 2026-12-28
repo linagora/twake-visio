@@ -1,6 +1,5 @@
 {
   "welcome.signIn": "Войти",
-  "welcome.signUp": "Зарегистрироваться",
   "welcome.orgServer": "Войти через мою организацию",
   "welcome.joinAsGuest": "Я получил ссылку на встречу",
   "server.prompt": "Адрес вашего сервера",
