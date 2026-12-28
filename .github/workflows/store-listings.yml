@@ -1,0 +1,75 @@
+name: Fiches des magasins
+
+# Envoie les textes et les images des fiches à Google Play et à App Store
+# Connect, sans rien construire ni soumettre à la validation. À la main
+# seulement. Voir fastlane/metadata/README.md.
+on:
+  workflow_dispatch:
+    inputs:
+      google_play:
+        description: 'Envoyer la fiche Google Play'
+        required: false
+        type: boolean
+        default: true
+      app_store:
+        description: 'Envoyer la fiche App Store'
+        required: false
+        type: boolean
+        default: true
+      validate_only:
+        description: 'Google Play : faire vérifier la fiche sans l’enregistrer'
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  google-play:
+    if: inputs.google_play
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Ruby (fastlane)
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      - name: Décoder le compte de service Play
+        run: echo "${{ secrets.FIREBASE_SERVICE_ACCOUNT_BASE64 }}" | base64 -d > "${{ runner.temp }}/gcp-sa.json"
+
+      - name: Fiche Google Play
+        env:
+          SUPPLY_JSON_KEY_PATH: ${{ runner.temp }}/gcp-sa.json
+          SUPPLY_VALIDATE_ONLY: ${{ inputs.validate_only }}
+        run: bundle exec fastlane android publish_listing
+
+  # Sur Linux, et non sur macOS : sans binaire, tout passe par l'API d'App Store
+  # Connect, et les machines macOS manquent régulièrement.
+  app-store:
+    if: inputs.app_store
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+
+      - name: Ruby (fastlane)
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+
+      - name: Fiche App Store
+        env:
+          APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_API_KEY_CONTENT: ${{ secrets.APP_STORE_CONNECT_API_KEY_CONTENT }}
+        run: bundle exec fastlane ios publish_listing

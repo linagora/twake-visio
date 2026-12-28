@@ -1,0 +1,28 @@
+Twake Visio gives you your meetings on your phone. Join a video meeting, create your own, talk with your team, and find your next ones.
+
+JOIN AND FIND
+- Join a meeting with its link or its code, even without an account
+- Find your next video meetings, taken from your Twake calendar
+- Turn on a reminder and join the meeting in one tap from the notification
+
+TALK
+- See participants in a grid, or pin someone to see them larger
+- View the screen shared by a participant
+- Write in the chat, react, or raise your hand without interrupting
+
+CREATE AND HOST
+- Create a meeting and share its link in one tap
+- Choose who can come in
+- Admit people who ask to join, mute a participant, remove them, or make them an administrator
+
+GET READY
+- Check your picture before others see you
+- Blur your background or replace it with an image, right on your phone
+- Join with or without camera and microphone
+
+AND MORE
+- Find your recent meetings in the history
+- Choose whether your camera and microphone are on when you join a meeting
+- Available in English, French, Spanish, Italian, German, Vietnamese and Russian
+
+Twake Visio works with your organization's Twake Visio server. Sign in with your Twake account to get started, or join a meeting with the link you received.

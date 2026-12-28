@@ -1,0 +1,33 @@
+Twake Visio met toutes vos réunions dans votre poche. Rejoignez une visioconférence avec un simple lien, créez la vôtre en quelques secondes et retrouvez vos prochains rendez-vous, où que vous soyez.
+
+REJOIGNEZ ET RETROUVEZ VOS RÉUNIONS
+• Rejoignez une réunion avec son lien ou son code, même sans compte
+• Retrouvez vos prochaines visioconférences, tirées de votre agenda Twake
+• Activez un rappel et rejoignez la réunion en un geste depuis la notification
+• Accédez rapidement à vos réunions récentes
+
+TRAVAILLEZ À PLUSIEURS
+• Voyez les participants en grille, ou épinglez une personne pour la suivre en grand
+• Affichez l'écran partagé par un participant
+• Écrivez dans la discussion, réagissez ou levez la main sans interrompre
+
+CRÉEZ ET ANIMEZ
+• Créez une réunion et partagez son lien en un geste
+• Choisissez qui peut entrer : toute personne qui a le lien, les personnes connectées ou vos seuls invités
+• Admettez les personnes qui demandent à entrer, coupez un micro, retirez un participant ou passez-le administrateur
+
+PRÊT AVANT D'ENTRER
+• Vérifiez votre image avant que les autres ne vous voient
+• Floutez votre arrière-plan ou remplacez-le par une image
+• Entrez avec ou sans caméra et micro, et choisissez votre sortie audio
+
+INTÉGRÉ À ANDROID
+• Poursuivez la réunion pendant que vous utilisez une autre application, et revenez-y depuis la notification
+• Passez de l'écouteur au haut-parleur ou à votre casque Bluetooth : le son suit l'appareil que vous branchez
+
+VOS DONNÉES RESTENT LES VÔTRES
+Twake Visio est développé par LINAGORA, éditeur français de logiciels libres. L'application est open source et se connecte à votre espace Twake ou au serveur de votre organisation, avec une connexion sécurisée par authentification unique (SSO). Le flou et les images d'arrière-plan sont appliqués sur votre téléphone.
+
+Disponible en français, anglais, allemand, espagnol, italien, russe et vietnamien.
+
+Un compte Twake est nécessaire pour créer une réunion : connectez-vous avec l'adresse e-mail de votre organisation. Pour rejoindre une réunion, son lien ou son code suffit.
