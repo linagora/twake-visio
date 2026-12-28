@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, TouchableRipple } from 'react-native-paper';
 
 import { reactionGlyph, REACTION_KEYS, type ReactionKey } from 'src/call/reactions';
+import { useBackPress } from 'src/navigation/useBackPress';
 import { BAR_RIPPLE_COLOR, BAR_SURFACE_COLOR } from 'src/screens/room/controlBar';
 import { tokens } from 'src/ui/tokens';
 
@@ -25,6 +26,8 @@ const REACTION_LABEL_KEYS: Readonly<Record<ReactionKey, string>> = {
 
 export type ReactionRowProps = {
   readonly onSend: (key: ReactionKey) => void;
+  // Le bouton retour d'Android, tant que la rangée est à l'écran.
+  readonly onRowDismiss: () => void;
   // La hauteur à dégager sous la rangée, en points. Calculée par la barre, qui
   // seule connaît l'encoche du bas.
   readonly bottom: number;
@@ -46,8 +49,14 @@ export type ReactionRowProps = {
  * plutôt que d'une autre commande destructrice, et une erreur de visée envoie
  * un emoji voisin — pas un raccrochage.
  */
-export function ReactionRow({ onSend, bottom, testID }: ReactionRowProps): React.ReactElement {
+export function ReactionRow({
+  onSend,
+  onRowDismiss,
+  bottom,
+  testID,
+}: ReactionRowProps): React.ReactElement {
   const { t } = useTranslation();
+  useBackPress(onRowDismiss);
 
   return (
     <View style={[styles.row, { bottom }]} testID={testID}>

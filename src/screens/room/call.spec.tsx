@@ -3668,6 +3668,17 @@ describe("CallScreen, bouton retour d'Android", () => {
     expect(mockDisconnect).not.toHaveBeenCalled();
   });
 
+  it('referme la rangée de réactions, sans rien demander', async () => {
+    await renderCall();
+    await fireEvent.press(screen.getByTestId('reactions-toggle'));
+    expect(screen.getByTestId('reaction-row')).toBeTruthy();
+
+    expect(await pressBack()).toBe(true);
+
+    expect(screen.queryByTestId('reaction-row')).toBe(null);
+    expect(screen.queryByTestId('leave-sheet-title')).toBe(null);
+  });
+
   it('referme le panneau des participants, sans rien demander', async () => {
     await renderCall();
     await fireEvent.press(screen.getByTestId('call-header-participants'));
