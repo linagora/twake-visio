@@ -99,7 +99,8 @@ l'état « pas de calendrier ici ». Le panneau disparaît, l'accueil reste util
 `https://meet.<domaine>` → `https://tcalendar-side-service.<domaine>`, en retirant le premier
 label. C'est la règle du widget (`BASE_DOMAIN`), et c'est une **hypothèse** sur les autres
 instances : une fonction pure, testée, et le seul endroit à corriger si une instance nomme
-ses hôtes autrement.
+ses hôtes autrement. La production le fait : son service d'agenda répond sur
+`twcalendar.linagora.com` (mesuré le 2026-12-28, voir `src/calendar/hosts.ts`).
 
 ## Découpage
 

@@ -5,6 +5,10 @@ import {
   sideServiceUrl,
 } from 'src/calendar/sideService';
 
+// L'`URL` que l'application exécute sur l'appareil, et non celui de Node.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { URL: ReactNativeURL } = require('react-native/Libraries/Blob/URL') as { URL: typeof URL };
+
 describe('sideServiceUrl', () => {
   it("remplace le premier label de l'hôte meet", () => {
     // La règle du widget web (`BASE_DOMAIN`), reprise telle quelle.
@@ -27,6 +31,31 @@ describe('sideServiceUrl', () => {
 
   it("rend null sur une URL qui n'en est pas une", () => {
     expect(sideServiceUrl('pas une url')).toBeNull();
+  });
+
+  it('suit le nom de la production, qui ne respecte pas la règle', () => {
+    // Mesuré le 2026-12-28 : `tcalendar-side-service.linagora.com` ne résout
+    // pas, et le site de l'agenda annonce `twcalendar.linagora.com`.
+    expect(sideServiceUrl('https://meet.linagora.com')).toBe('https://twcalendar.linagora.com');
+  });
+
+  describe("sous l'URL de l'APPAREIL", () => {
+    let nodeUrl: typeof URL;
+
+    beforeEach(() => {
+      nodeUrl = globalThis.URL;
+      globalThis.URL = ReactNativeURL;
+    });
+
+    afterEach(() => {
+      globalThis.URL = nodeUrl;
+    });
+
+    it("reconnaît la production quelle que soit la casse de l'adresse", () => {
+      // Node minuscule l'hôte, React Native non : ce test passerait à vide sous
+      // le moteur de Node.
+      expect(sideServiceUrl('https://MEET.LINAGORA.COM')).toBe('https://twcalendar.linagora.com');
+    });
   });
 });
 
