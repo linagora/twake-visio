@@ -1,4 +1,4 @@
-import { buildAuthorizeUrl, exchangeCode, refreshTokens } from 'src/auth/oidc';
+import { buildAuthorizeUrl, exchangeCode, fetchAuthorizeScope, refreshTokens } from 'src/auth/oidc';
 import type { InstanceConfig } from 'src/instance/types';
 
 const CONFIG: InstanceConfig = {
@@ -10,13 +10,15 @@ const CONFIG: InstanceConfig = {
 };
 
 const PKCE = { verifier: 'v'.repeat(64), challenge: 'chal', method: 'S256' } as const;
+const SCOPE = 'openid email profile offline_access';
 
 describe('buildAuthorizeUrl', () => {
   it('assemble les paramètres du flux Authorization Code + PKCE', () => {
-    const url = new URL(buildAuthorizeUrl(CONFIG, PKCE, 'st4te', 'n0nce'));
+    const url = new URL(buildAuthorizeUrl(CONFIG, PKCE, 'st4te', 'n0nce', SCOPE));
 
     expect(url.origin + url.pathname).toBe('https://sso.linagora.com/oauth2/authorize');
     expect(url.searchParams.get('response_type')).toBe('code');
+    expect(url.searchParams.get('scope')).toBe(SCOPE);
     expect(url.searchParams.get('client_id')).toBe('twake-visio');
     expect(url.searchParams.get('redirect_uri')).toBe('twakevisio://callback');
 
@@ -25,9 +27,19 @@ describe('buildAuthorizeUrl', () => {
   });
 
   it('transmet login_hint quand il est fourni', () => {
-    const url = new URL(buildAuthorizeUrl(CONFIG, PKCE, 'st', 'no', 'ada@linagora.com'));
+    const url = new URL(buildAuthorizeUrl(CONFIG, PKCE, 'st', 'no', SCOPE, 'ada@linagora.com'));
     expect(url.searchParams.get('login_hint')).toBe('ada@linagora.com');
   });
+});
+
+describe('fetchAuthorizeScope', () => {
+  const ISSUER = 'https://sso.linagora.com';
+
+  function stubDiscovery(answer: () => Promise<Response>): jest.Mock {
+    const spy = jest.fn(answer);
+    globalThis.fetch = spy as unknown as typeof fetch;
+    return spy;
+  }
 
   // `offline_access` est ce qui donne au jeton de rafraîchissement une vie
   // INDÉPENDANTE de la session du portail. Sans lui, mesuré sur l'instance de
@@ -40,14 +52,59 @@ describe('buildAuthorizeUrl', () => {
   // client, et que le consentement soit contourné ou demandé
   // (`Issuer/OpenIDConnect.pm:885-912`). Les deux moitiés ont été livrées
   // ensemble ; l'une sans l'autre ne fait rien.
-  it("demande l'accès hors ligne, sans perdre les portées de base", () => {
-    const scope = new URL(buildAuthorizeUrl(CONFIG, PKCE, 'st', 'no')).searchParams.get('scope');
+  it("demande l'accès hors ligne, sans perdre les portées de base", async () => {
+    stubDiscovery(async () => new Response(JSON.stringify({}), { status: 200 }));
+
+    const scope = await fetchAuthorizeScope(ISSUER);
 
     // Découpé plutôt que comparé à une chaîne : l'ordre des portées n'a aucune
     // signification, et le figer ferait rougir un ajout parfaitement valide.
-    expect(scope?.split(' ')).toEqual(
+    expect(scope.split(' ')).toEqual(
       expect.arrayContaining(['openid', 'email', 'profile', 'offline_access']),
     );
+  });
+
+  it("ajoute l'instance Twake quand le fournisseur l'annonce", async () => {
+    const spy = stubDiscovery(
+      async () =>
+        new Response(JSON.stringify({ scopes_supported: ['openid', 'workplaceFqdn'] }), {
+          status: 200,
+        }),
+    );
+
+    const scope = await fetchAuthorizeScope(ISSUER);
+
+    expect(scope.split(' ')).toEqual([...SCOPE.split(' '), 'workplaceFqdn']);
+    expect(spy.mock.calls[0]?.[0]).toBe(
+      'https://sso.linagora.com/.well-known/openid-configuration',
+    );
+  });
+
+  // Une portée inconnue peut faire refuser TOUTE la demande : on ne la risque
+  // jamais sans annonce, et un document qui manque n'empêche pas de se connecter.
+  it.each([
+    [
+      'ne l’annonce pas',
+      async () =>
+        new Response(JSON.stringify({ scopes_supported: ['openid', 'email'] }), { status: 200 }),
+    ],
+    ['ne dit rien des portées', async () => new Response(JSON.stringify({}), { status: 200 })],
+    [
+      'l’écrit hors d’une liste',
+      async () =>
+        new Response(JSON.stringify({ scopes_supported: 'openid workplaceFqdn' }), { status: 200 }),
+    ],
+    ['rend autre chose que du JSON', async () => new Response('<html>', { status: 404 })],
+    [
+      'ne répond pas',
+      async () => {
+        throw new TypeError('Network request failed');
+      },
+    ],
+  ] as const)('s’en tient aux portées de base quand le fournisseur %s', async (_label, answer) => {
+    stubDiscovery(answer);
+
+    await expect(fetchAuthorizeScope(ISSUER)).resolves.toBe(SCOPE);
   });
 });
 

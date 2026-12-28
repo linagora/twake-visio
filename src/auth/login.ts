@@ -10,7 +10,7 @@ import {
   setActiveAccount,
   type Account,
 } from 'src/auth/accounts';
-import { buildAuthorizeUrl, exchangeCode } from 'src/auth/oidc';
+import { buildAuthorizeUrl, exchangeCode, fetchAuthorizeScope } from 'src/auth/oidc';
 import { createPkcePair } from 'src/auth/pkce';
 import { clearTokens, saveTokens } from 'src/auth/storage';
 import { OIDC_RETURN_URL } from 'src/constants';
@@ -68,7 +68,8 @@ export async function signIn(serverUrl: string, loginHint?: string): Promise<Log
   const pkce = await createPkcePair();
   const state = randomHex();
   const nonce = randomHex();
-  const authorizeUrl = buildAuthorizeUrl(instance.value, pkce, state, nonce, loginHint);
+  const scope = await fetchAuthorizeScope(instance.value.issuer);
+  const authorizeUrl = buildAuthorizeUrl(instance.value, pkce, state, nonce, scope, loginHint);
 
   // Navigateur système, jamais une WebView : RFC 8252.
   const session = await openAuthSessionAsync(authorizeUrl, OIDC_RETURN_URL);
