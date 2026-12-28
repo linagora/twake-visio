@@ -9,6 +9,8 @@ export type CalendarEvent = {
   readonly summary: string;
   readonly startMs: number;
   readonly endMs: number;
+  // Toujours un lien web : « Rejoindre » peut le confier au système, qui
+  // ouvrirait tout autre schéma dans l'app qui le réclame.
   readonly meetUrl: string;
 };
 
@@ -160,7 +162,15 @@ function unescapeText(value: string): string {
     .replace(/\\\\/g, '\\');
 }
 
-const URL_IN_TEXT = /https?:\/\/[^\s"'<>\\]+/;
+function urlsIn(text: string): readonly string[] {
+  return text.match(/https?:\/\/[^\s"'<>\\]+/g) ?? [];
+}
+
+// Le lien d'entrée des services les plus courants, à distinguer de l'aide, des
+// options ou des documents que la même invitation cite aussi. Le dernier motif
+// est le code 3-4-3 de Google Meet et de toute instance de La Suite Meet.
+const MEETING_LINK =
+  /^https:\/\/(?:teams\.microsoft\.com\/(?:l\/meetup-join|meet)\/|[^/]*zoom\.us\/j\/|[^/]+\/[a-z]{3}-[a-z]{4}-[a-z]{3}(?:[?#]|$))/;
 
 /**
  * Les réunions d'un contenu iCalendar : une par `VEVENT` qui porte un lien de
@@ -208,10 +218,10 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
   let start: Property | null = null;
   let end: Property | null = null;
   let duration: number | null = null;
-  let dedicated = '';
-  let conference = '';
-  let location = '';
-  let description = '';
+  let dedicated: readonly string[] = [];
+  let conference: readonly string[] = [];
+  let location: readonly string[] = [];
+  let description: readonly string[] = [];
 
   for (const property of properties) {
     switch (property.name) {
@@ -237,16 +247,16 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
         duration = readDuration(property.value);
         break;
       case 'X-OPENPAAS-VIDEOCONFERENCE':
-        dedicated = property.value.trim();
+        dedicated = urlsIn(property.value);
         break;
       case 'CONFERENCE':
-        conference = property.value.trim();
+        conference = [...conference, ...urlsIn(property.value)];
         break;
       case 'LOCATION':
-        location = unescapeText(property.value);
+        location = urlsIn(unescapeText(property.value));
         break;
       case 'DESCRIPTION':
-        description = unescapeText(property.value);
+        description = urlsIn(unescapeText(property.value));
         break;
       default:
         break;
@@ -257,17 +267,13 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
   const startMs = toInstant(start);
   if (startMs === null) return null;
 
-  // Quatre porteurs du même lien dans un ICS réel, par ordre de fiabilité
-  // décroissante : la propriété dédiée est structurée, `CONFERENCE` l'est à
-  // moitié, `LOCATION` nomme un lieu qui peut être une salle, et `DESCRIPTION`
-  // est de la prose où il faut pêcher une URL.
+  // Quatre porteurs du lien dans un ICS réel. Les deux premiers ne portent que
+  // lui. `LOCATION` et `DESCRIPTION` sont de la prose, où d'autres liens peuvent
+  // le précéder : un service connu passe donc avant l'ordre du texte.
+  const prose = [...location, ...description];
   const meetUrl =
-    dedicated !== ''
-      ? dedicated
-      : conference !== ''
-        ? conference
-        : (URL_IN_TEXT.exec(location)?.[0] ?? URL_IN_TEXT.exec(description)?.[0] ?? '');
-  if (meetUrl === '') return null;
+    dedicated[0] ?? conference[0] ?? prose.find((url) => MEETING_LINK.test(url)) ?? prose[0];
+  if (meetUrl === undefined) return null;
 
   const endMs =
     end !== null

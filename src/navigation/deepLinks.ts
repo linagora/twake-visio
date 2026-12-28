@@ -165,9 +165,9 @@ export function parsePastedMeeting(text: string): PastedTarget | null {
  *
  * Ce n'est PAS `listKnownHosts()`, qui est l'allowlist de ce qui arrive du
  * dehors et ne contient que les instances de production : sur toute autre,
- * « Rejoindre » n'aurait rien fait, en silence. Ici l'évènement vient de
- * l'agenda de la personne, sur SON instance : c'est cet hôte-là qui fait
- * autorité, et lui seul.
+ * « Rejoindre » quitterait l'application. Ici l'évènement vient de l'agenda de
+ * la personne, sur SON instance : c'est cet hôte-là qui fait autorité, et lui
+ * seul.
  *
  * Vide quand l'URL est illisible, ce qui REFERME la porte plutôt que de
  * l'ouvrir.

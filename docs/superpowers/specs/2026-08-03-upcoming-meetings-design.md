@@ -30,7 +30,7 @@ L'application refait ce que fait le widget, appel pour appel :
 2. `GET {side}/dav/calendars/{uid}.json?personal=true` → agendas, via `_embedded['dav:calendar'][].\_links.self.href`
 3. Par agenda : `REPORT` CalDAV (corps XML `calendar-query`) sur la fenêtre voulue, avec
    `<c:expand>` pour que le serveur rende une réunion par date d'une série
-4. Filtrage : ne garder que les évènements portant un lien meet
+4. Filtrage : ne garder que les évènements portant un lien web, sur Meet ou ailleurs
 
 Le coût est réel — XML et iCalendar embarqués — et il est **cerné** : une seule fonction rend
 une liste d'évènements. Le jour où un endpoint JSON existe, seule cette fonction change.
@@ -119,10 +119,10 @@ Le reste transporte.
 
 ### Le lien « Rejoindre » réutilise l'existant
 
-L'URL meet d'un évènement est convertie en slug par `parseMeetingLink` (`src/navigation/deepLinks.ts`),
-la fonction qui sert déjà aux liens profonds. Un évènement dont l'URL ne donne aucun slug
-n'est pas affiché : une ligne « Rejoindre » qui ne mène nulle part est pire qu'une ligne
-absente.
+L'URL d'un évènement est convertie en slug par `parseMeetingLink` (`src/navigation/deepLinks.ts`),
+la fonction qui sert déjà aux liens profonds. Une réunion tenue ailleurs (Teams, Zoom, une
+autre instance) ne donne aucun slug : le système ouvre alors son lien, dans l'app du service
+ou dans le navigateur.
 
 ## Rendu
 
@@ -165,14 +165,16 @@ Le gros porte sur `events.ts`, qui est pur :
 
 - parsing ICS : `SUMMARY`, `DTSTART`, `DTEND`, `DURATION` sans `DTEND`, dépliage des lignes
   continuées (RFC 5545), échappements
-- détection du lien : `X-OPENPAAS-VIDEOCONFERENCE` d'abord, puis `URL`, puis `DESCRIPTION`
+- détection du lien : `X-OPENPAAS-VIDEOCONFERENCE`, puis `CONFERENCE`, puis `LOCATION` et
+  `DESCRIPTION`, où le lien d'un service connu passe avant les autres
 - fenêtre : un évènement commencé mais non terminé est GARDÉ, un terminé est jeté — les deux
   polarités, avec une horloge injectée
 - tri et troncature à trois
-- un évènement sans slug exploitable est jeté
+- un évènement sans lien web est jeté
 
 `sideService.ts` : la dérivation d'hôte, et les trois issues de la sonde.
-Le panneau : les quatre états, et que l'appui sur « Rejoindre » navigue vers le bon slug.
+Le panneau : les quatre états, et que l'appui sur « Rejoindre » navigue vers le bon slug, ou
+ouvre le lien d'un autre service.
 
 Une horloge est **injectée**, jamais `Date.now()` lu dans la fonction : sans quoi la fenêtre
 ne peut pas être rendue vraie ET fausse par une fixture.

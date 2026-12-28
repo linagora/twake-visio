@@ -1,3 +1,4 @@
+import { openURL } from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
 import React, { useMemo, useState } from 'react';
@@ -134,13 +135,20 @@ export function HomeScreen(): React.ReactElement {
               // Le même analyseur que les liens profonds, mais PAS la même
               // liste d'hôtes. `listKnownHosts()` est l'allowlist de ce qui
               // arrive du dehors, et elle ne contient que deux instances de
-              // production : sur toute autre, « Rejoindre » n'aurait rien fait,
-              // en silence. Trouvé par un test avant livraison.
+              // production : sur toute autre, « Rejoindre » quitterait l'app.
+              // Trouvé par un test avant livraison.
               //
               // Ici l'évènement vient de l'agenda de la personne, sur SON
               // instance : c'est cet hôte-là qui fait autorité, et lui seul.
               const slug = parseMeetingLink(event.meetUrl, allowedHosts);
-              if (slug !== null) router.push(`/room/${slug}/prejoin`);
+              if (slug !== null) {
+                router.push(`/room/${slug}/prejoin`);
+                return;
+              }
+              // Teams, Zoom, une autre instance : le système choisit entre l'app
+              // du service, si elle est installée, et le navigateur.
+              // `openBrowserAsync` imposerait un onglet interne sur iPhone.
+              void openURL(event.meetUrl);
             }}
             onOpenEvent={(event) => {
               // L'agenda WEB, dans un onglet du système : la fiche complète
