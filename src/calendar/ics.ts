@@ -9,6 +9,8 @@ export type CalendarEvent = {
   readonly summary: string;
   readonly startMs: number;
   readonly endMs: number;
+  // Toujours un lien web : « Rejoindre » peut le confier au système, qui
+  // ouvrirait tout autre schéma dans l'app qui le réclame.
   readonly meetUrl: string;
 };
 
@@ -216,8 +218,8 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
   let start: Property | null = null;
   let end: Property | null = null;
   let duration: number | null = null;
-  let dedicated = '';
-  let conference = '';
+  let dedicated: readonly string[] = [];
+  let conference: readonly string[] = [];
   let location: readonly string[] = [];
   let description: readonly string[] = [];
 
@@ -245,10 +247,10 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
         duration = readDuration(property.value);
         break;
       case 'X-OPENPAAS-VIDEOCONFERENCE':
-        dedicated = property.value.trim();
+        dedicated = urlsIn(property.value);
         break;
       case 'CONFERENCE':
-        conference = property.value.trim();
+        conference = [...conference, ...urlsIn(property.value)];
         break;
       case 'LOCATION':
         location = urlsIn(unescapeText(property.value));
@@ -270,11 +272,7 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
   // le précéder : un service connu passe donc avant l'ordre du texte.
   const prose = [...location, ...description];
   const meetUrl =
-    dedicated !== ''
-      ? dedicated
-      : conference !== ''
-        ? conference
-        : (prose.find((url) => MEETING_LINK.test(url)) ?? prose[0]);
+    dedicated[0] ?? conference[0] ?? prose.find((url) => MEETING_LINK.test(url)) ?? prose[0];
   if (meetUrl === undefined) return null;
 
   const endMs =

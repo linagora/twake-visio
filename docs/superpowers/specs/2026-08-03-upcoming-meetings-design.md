@@ -170,7 +170,7 @@ Le gros porte sur `events.ts`, qui est pur :
 - fenêtre : un évènement commencé mais non terminé est GARDÉ, un terminé est jeté — les deux
   polarités, avec une horloge injectée
 - tri et troncature à trois
-- un évènement sans slug exploitable est jeté
+- un évènement sans lien web est jeté
 
 `sideService.ts` : la dérivation d'hôte, et les trois issues de la sonde.
 Le panneau : les quatre états, et que l'appui sur « Rejoindre » navigue vers le bon slug.

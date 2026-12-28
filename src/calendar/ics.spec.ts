@@ -247,6 +247,36 @@ describe('readEvents', () => {
     });
   });
 
+  describe("une propriété dédiée qui n'est pas un lien web", () => {
+    // « Rejoindre » ouvre ce lien dans le système : sans ce filtre, une
+    // invitation pourrait lancer n'importe quelle app du téléphone.
+    it('laisse la place à CONFERENCE', () => {
+      const event = readEvent(
+        REAL.replace(/^X-OPENPAAS-VIDEOCONFERENCE:.*$/m, 'X-OPENPAAS-VIDEOCONFERENCE:intent://x'),
+      );
+
+      expect(event?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/mjj-beyv-zai');
+    });
+
+    // RFC 7986 : `CONFERENCE` peut se répéter, une fois par moyen d'accès.
+    const VIDEO = 'CONFERENCE;FEATURE=VIDEO:https://meet.twake-dev.maudet.cloud/eee-ffff-ggg';
+    const PHONE = 'CONFERENCE;FEATURE=PHONE:tel:+33100000000';
+
+    it.each([
+      ['avant', [PHONE, VIDEO]],
+      ['après', [VIDEO, PHONE]],
+    ])('ne masque pas le lien quand un numéro de téléphone est donné %s lui', (_place, lines) => {
+      const event = readEvent(
+        REAL.replace(/^X-OPENPAAS-VIDEOCONFERENCE:.*\n/m, '').replace(
+          /^CONFERENCE.*$/m,
+          lines.join('\n'),
+        ),
+      );
+
+      expect(event?.meetUrl).toBe('https://meet.twake-dev.maudet.cloud/eee-ffff-ggg');
+    });
+  });
+
   it('rend null quand aucun lien de visioconférence ne figure', () => {
     // Un rendez-vous d'agenda ordinaire. Il n'a rien à faire dans un panneau
     // qui annonce des visioconférences.
