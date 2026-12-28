@@ -95,6 +95,34 @@ describe('readEvents', () => {
     expect(readEvents(cancelled).map((e) => e.summary)).toEqual(['Point quotidien']);
   });
 
+  it("ne prend pas le texte d'un rappel pour celui de la réunion", () => {
+    // Un VALARM vit DANS le VEVENT, avec ses propres SUMMARY, DESCRIPTION et
+    // DURATION. Placé ici avant la description de la réunion : ce qui le suit
+    // doit encore être lu.
+    const withAlarm = REAL.split('\n')
+      .filter(
+        (line) =>
+          !line.startsWith('X-OPENPAAS-VIDEOCONFERENCE') &&
+          !line.startsWith('CONFERENCE') &&
+          !line.startsWith('DTEND'),
+      )
+      .join('\n')
+      .replace(
+        'DESCRIPTION:Join',
+        'BEGIN:VALARM\nTRIGGER:-PT15M\nDURATION:PT5M\nSUMMARY:Rappel\nEND:VALARM\nDESCRIPTION:Join',
+      )
+      .replace(
+        'END:VEVENT',
+        'BEGIN:VALARM\nTRIGGER:-PT5M\nDESCRIPTION:Rappel automatique\nEND:VALARM\nEND:VEVENT',
+      );
+
+    expect(readEvent(withAlarm)).toMatchObject({
+      summary: 'COCO',
+      endMs: COCO_START_UTC + 3600000,
+      meetUrl: 'https://meet.twake-dev.maudet.cloud/mjj-beyv-zai',
+    });
+  });
+
   it('lit un évènement réel du serveur, fuseau nommé compris', () => {
     const event = readEvent(REAL);
 

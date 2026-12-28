@@ -168,26 +168,33 @@ const URL_IN_TEXT = /https?:\/\/[^\s"'<>\\]+/;
  *
  * Une série dépliée par le serveur arrive en PLUSIEURS `VEVENT`, un par date.
  *
- * Seules les lignes d'un `VEVENT` sont lues : le `VTIMEZONE` qui le précède porte
- * ses propres `DTSTART`, ancrés en 1970.
+ * Seules les lignes propres au `VEVENT` sont lues, jamais celles des composants
+ * voisins ou imbriqués, qui réutilisent les mêmes noms : un `VTIMEZONE` porte ses
+ * `DTSTART`, ancrés en 1970, et un rappel (`VALARM`) ses `SUMMARY`,
+ * `DESCRIPTION` et `DURATION`.
  */
 export function readEvents(ics: string): readonly CalendarEvent[] {
   const events: CalendarEvent[] = [];
   // Les propriétés du `VEVENT` en cours, `null` en dehors.
   let properties: Property[] | null = null;
+  let nested = 0;
 
   for (const line of unfold(ics)) {
     const property = readProperty(line.trim());
     if (property === null) continue;
 
-    if (property.name === 'BEGIN' && property.value === 'VEVENT') {
-      properties = [];
-    } else if (property.name === 'END' && property.value === 'VEVENT' && properties !== null) {
+    if (properties === null) {
+      if (property.name === 'BEGIN' && property.value === 'VEVENT') properties = [];
+    } else if (property.name === 'BEGIN') {
+      nested += 1;
+    } else if (property.name === 'END' && nested > 0) {
+      nested -= 1;
+    } else if (property.name === 'END') {
       const event = toEvent(properties);
       if (event !== null) events.push(event);
       properties = null;
-    } else {
-      properties?.push(property);
+    } else if (nested === 0) {
+      properties.push(property);
     }
   }
 
