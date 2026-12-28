@@ -35,6 +35,16 @@ verbe, puis « Vos données restent les vôtres ». N'y annoncer que ce que
 l'application fait : elle affiche un partage d'écran, elle n'en émet pas, et elle
 n'a pas de thème sombre hors réunion.
 
+## Captures d'écran
+
+Elles montrent la vraie application avec un compte, des réunions et des visages
+inventés : jamais une vraie personne ni un vrai agenda. Elles existent en français
+et en anglais ; les autres langues reprennent celles de la langue par défaut.
+
+- App Store : 1206x2622, la taille qu'Apple exige, sans couche de transparence,
+  qu'il refuse.
+- Google Play : 1080x2220, sans les barres du système.
+
 ## Envoyer
 
 Une version ne touche jamais aux fiches. Pour les envoyer, lancer le workflow
