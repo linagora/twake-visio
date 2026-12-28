@@ -10,6 +10,7 @@ import { instanceLabel } from 'src/instance/label';
 import { signOut } from 'src/auth/login';
 import type { AccessLevel } from 'src/call/types';
 import { chooseLanguage } from 'src/i18n';
+import type { TextKey } from 'src/i18n/keys';
 import { SUPPORTED_LOCALES, type SupportedLocale } from 'src/i18n/supported';
 import { syncReminderTask } from 'src/notifications/backgroundTask';
 import { runReminderSync } from 'src/notifications/job';
@@ -34,7 +35,7 @@ const NEVER_REMIND = 'never';
 
 const ACCESS_LEVELS: readonly AccessLevel[] = ['public', 'trusted', 'restricted'];
 
-const ACCESS_LABEL_KEY: Readonly<Record<AccessLevel, string>> = {
+const ACCESS_LABEL_KEY: Readonly<Record<AccessLevel, TextKey>> = {
   public: 'settings.options.accessPublic',
   trusted: 'settings.options.accessTrusted',
   restricted: 'settings.options.accessRestricted',

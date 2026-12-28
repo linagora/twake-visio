@@ -6,6 +6,7 @@ import { Button, HelperText, TextInput } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { signIn, type LoginError } from 'src/auth/login';
+import type { TextKey } from 'src/i18n/keys';
 import { fetchServerUrlForEmail } from 'src/instance/emailResolution';
 import { useLeaveCallback } from 'src/navigation/leaveCallback';
 import { ScreenHeader } from 'src/ui/screenHeader';
@@ -82,7 +83,7 @@ function isInstanceError(error: LoginError): boolean {
   );
 }
 
-function computeMessageKey(error: LoginError): string {
+function computeMessageKey(error: LoginError): TextKey {
   if (error === 'unreachable') return 'server.unreachable';
   return isInstanceError(error) ? 'server.invalid' : 'server.signInFailed';
 }

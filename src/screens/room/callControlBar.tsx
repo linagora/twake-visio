@@ -370,7 +370,7 @@ export function CallControlBar({
         style={barStyles.button}
         hitSlop={BAR_HIT_SLOP}
         onPress={() => setReactionsOpen((open) => !open)}
-        accessibilityLabel={t('reaction.title')}
+        accessibilityLabel={t('call.reactions')}
       />
       {/* La main levée quitte le menu « Plus » : c'est un signal qu'on donne
           pendant que quelqu'un d'autre parle, donc au moment précis où l'on ne

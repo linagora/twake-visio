@@ -5,6 +5,7 @@ import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { clockLabel, relativeTo } from 'src/calendar/format';
 import { occurrenceKey, type CalendarEvent } from 'src/calendar/ics';
+import type { TextKey } from 'src/i18n/keys';
 import { SectionLabel } from 'src/ui/sectionLabel';
 import { SurfaceCard } from 'src/ui/surfaceCard';
 import { tokens } from 'src/ui/tokens';
@@ -151,7 +152,7 @@ function LiveDot({ testID }: { readonly testID: string }): React.ReactElement {
 // le contourner par une assertion aurait masqué le vrai bénéfice : une fonction
 // qui rend une clé se teste sans i18n, dans les sept langues à la fois.
 function whenLabel(relative: ReturnType<typeof relativeTo>): {
-  readonly key: string;
+  readonly key: TextKey;
   readonly params?: Record<string, number | string>;
 } {
   if (relative.kind === 'ongoing') return { key: 'home.upcoming.ongoing' };
