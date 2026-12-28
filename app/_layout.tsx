@@ -16,11 +16,6 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useSessionGuard } from 'src/auth/sessionGuard';
 import { initI18n } from 'src/i18n';
 import { openDeepLink } from 'src/navigation/openMeeting';
-// Importé pour son EFFET DE BORD : `defineTask` doit être appelée au chargement
-// du module, hors de tout composant, parce que le système peut réveiller
-// l'application directement dans la tâche et cherche alors une définition déjà
-// enregistrée.
-import 'src/notifications/backgroundTask';
 import { useReminders } from 'src/notifications/useReminders';
 import { makeTheme } from 'src/ui/theme';
 
