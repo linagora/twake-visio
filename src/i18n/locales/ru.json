@@ -33,6 +33,8 @@
   "lobby.noModerator": "В данный момент модератор отсутствует",
   "lobby.denied": "Ваш запрос на вход отклонён",
   "call.leave": "Покинуть",
+  "call.leaveQuestion": "Покинуть встречу?",
+  "call.stay": "Остаться",
   "call.share": "Поделиться ссылкой",
   "call.copyLink": "Скопировать ссылку",
   "call.linkCopied": "Ссылка скопирована",

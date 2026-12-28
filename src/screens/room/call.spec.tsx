@@ -2,7 +2,7 @@ import { VideoTrack } from '@livekit/react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Track } from 'livekit-client';
 import React from 'react';
-import { Share } from 'react-native';
+import { BackHandler, Share } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -396,9 +396,13 @@ let mockParams: { slug: string; camera?: string; mic?: string } = {
 // suivant : l'accès mis de côté ayant été consommé par la première exécution,
 // la seconde renverrait au pré-join une séance en train de s'ouvrir.
 const mockRouter = { replace: mockReplace };
+// Faux quand un autre écran est posé par-dessus la séance, qui reste montée.
+let mockIsFocused = true;
+const mockNavigation = { isFocused: () => mockIsFocused };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  useNavigation: () => mockNavigation,
 }));
 // Interpolation rendue visible : sans elle, `t` rend la seule clé et un nombre
 // codé en dur dans une coquille serait indiscernable du nombre calculé par
@@ -505,6 +509,7 @@ beforeEach(() => {
   // `prejoin.spec.tsx`, retirer la déclaration ne rougissait alors RIEN.
   jest.mocked(jest.requireMock('expo-status-bar').StatusBar as jest.Mock).mockClear();
   mockReplace.mockReset();
+  mockIsFocused = true;
   mockParams = { slug: 'reunion', camera: '1', mic: '1' };
   // Le vrai magasin, sur le double MMKV de `__mocks__/` : une installation
   // neuve à chaque test, donc les défauts de `DEFAULT_PREFERENCES`.
@@ -3590,6 +3595,168 @@ describe("CallScreen — barre d'état", () => {
 // reste `getActiveAccount()` : les actions de modération plus bas et le repli
 // `NO_ACCOUNT` n'ont de sens que pour un compte, jamais pour un invité, qui
 // n'a aucun droit de modération.
+describe("CallScreen, bouton retour d'Android", () => {
+  // Le préréglage Jest rend la version iOS de `BackHandler`, qui n'enregistre
+  // personne. Ce double tient le contrat d'Android : le DERNIER abonné est servi
+  // d'abord, et le premier qui rend `true` arrête la remontée.
+  type BackPressHandler = Parameters<typeof BackHandler.addEventListener>[1];
+  let handlers: BackPressHandler[] = [];
+
+  beforeEach(() => {
+    handlers = [];
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      handlers.push(handler);
+      return {
+        remove: () => {
+          handlers = handlers.filter((other) => other !== handler);
+        },
+      };
+    });
+  });
+
+  // Rend `false` quand personne n'a pris l'appui : c'est alors la navigation qui
+  // recule, et la séance se ferme.
+  async function pressBack(): Promise<boolean> {
+    let isTaken = false;
+    await act(async () => {
+      isTaken = [...handlers].reverse().some((handler) => handler({} as never) === true);
+    });
+    return isTaken;
+  }
+
+  it.each(['connected', 'reconnecting'] as const)(
+    'demande avant de quitter la réunion (%s)',
+    async (status) => {
+      mockCallState = { status };
+      await renderCall();
+
+      expect(await pressBack()).toBe(true);
+
+      expect(screen.getByTestId('leave-sheet-title')).toHaveTextContent('call.leaveQuestion');
+      expect(mockDisconnect).not.toHaveBeenCalled();
+      expect(mockReplace).not.toHaveBeenCalled();
+    },
+  );
+
+  it('quitte une fois la question confirmée', async () => {
+    await renderCall();
+    await pressBack();
+
+    await fireEvent.press(screen.getByTestId('leave-confirm'));
+
+    expect(mockDisconnect).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+  });
+
+  it('reste dans la réunion quand on y renonce', async () => {
+    await renderCall();
+    await pressBack();
+
+    await fireEvent.press(screen.getByTestId('leave-cancel'));
+
+    await waitFor(() => expect(screen.queryByTestId('leave-sheet-title')).toBe(null));
+    expect(mockDisconnect).not.toHaveBeenCalled();
+  });
+
+  it('prend un second appui pour un renoncement, jamais pour une confirmation', async () => {
+    await renderCall();
+    await pressBack();
+
+    expect(await pressBack()).toBe(true);
+
+    await waitFor(() => expect(screen.queryByTestId('leave-sheet-title')).toBe(null));
+    expect(mockDisconnect).not.toHaveBeenCalled();
+  });
+
+  it('referme le panneau des participants, sans rien demander', async () => {
+    await renderCall();
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+    await waitFor(() => expect(screen.getByText('participants.title')).toBeTruthy());
+
+    expect(await pressBack()).toBe(true);
+
+    expect(screen.queryByText('participants.title')).toBe(null);
+    expect(screen.queryByTestId('leave-sheet-title')).toBe(null);
+  });
+
+  it('referme la discussion, et tient ses messages pour lus', async () => {
+    mockRoom.remoteParticipants.set('u-bob', remoteParticipant('u-bob', 'Bob'));
+    await renderCall();
+    await settleMenus();
+    await fireEvent.press(screen.getByTestId('more-btn'));
+    await waitFor(() => expect(screen.getByTestId('chat-btn')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('chat-btn'));
+    await waitFor(() => expect(screen.getByTestId('chat-close')).toBeTruthy());
+    await receiveChat('u-bob', 's-1', 'bonjour');
+
+    expect(await pressBack()).toBe(true);
+
+    expect(screen.queryByTestId('chat-close')).toBe(null);
+    expect(screen.queryByTestId('chat-unread')).toBe(null);
+    expect(screen.queryByTestId('leave-sheet-title')).toBe(null);
+  });
+
+  it('sort du plein écran, sans rien demander', async () => {
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('tile-me:camera')).toBeTruthy());
+    await enterFullscreen('me:camera');
+
+    expect(await pressBack()).toBe(true);
+
+    expect(screen.getByTestId('mic-toggle')).toBeTruthy();
+    expect(screen.queryByTestId('leave-sheet-title')).toBe(null);
+  });
+
+  // L'écran se rend à nouveau pendant que la feuille est ouverte, comme à chaque
+  // seconde d'une vraie réunion. Se réabonner à ce moment-là ferait passer
+  // l'écran devant la feuille : on demanderait à quitter au lieu de la refermer.
+  it("referme d'abord la feuille ouverte, même si l'écran s'est rendu entre-temps", async () => {
+    await renderCall();
+    await settleMenus();
+    await fireEvent.press(screen.getByTestId('camera-menu-btn'));
+    await waitFor(() => expect(screen.getByTestId('camera-sheet-title')).toBeTruthy());
+    mockRoom.remoteParticipants.set('u-bob', remoteParticipant('u-bob', 'Bob'));
+    await emitRoom('participantConnected');
+
+    expect(await pressBack()).toBe(true);
+
+    await waitFor(() => expect(screen.queryByTestId('camera-sheet-title')).toBe(null));
+    expect(screen.queryByTestId('leave-sheet-title')).toBe(null);
+  });
+
+  it.each([
+    ['avant la connexion', { status: 'idle' }],
+    ['pendant la connexion', { status: 'connecting' }],
+    ["sur l'écran d'erreur", { status: 'disconnected', reason: 'closed' }],
+  ] as const)('sort sans rien demander %s', async (_label, state) => {
+    mockCallState = state;
+    await renderCall();
+
+    expect(await pressBack()).toBe(true);
+
+    expect(mockDisconnect).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+  });
+
+  // Un lien touché en réunion pose le pré-join d'une AUTRE réunion par-dessus.
+  it("laisse son retour à l'écran posé par-dessus la séance", async () => {
+    await renderCall();
+    mockIsFocused = false;
+
+    expect(await pressBack()).toBe(false);
+
+    expect(screen.queryByTestId('leave-sheet-title')).toBe(null);
+    expect(mockDisconnect).not.toHaveBeenCalled();
+  });
+
+  it('rend le bouton au démontage', async () => {
+    const view = await renderCall();
+    await view.unmount();
+
+    expect(await pressBack()).toBe(false);
+  });
+});
+
 describe('la sortie de séance', () => {
   it("ramène un COMPTE à l'accueil", async () => {
     // L'autre polarité de `endGuestSession` (Revue Tâche 8, Minor) : un compte

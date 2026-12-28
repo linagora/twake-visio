@@ -44,12 +44,14 @@ import { createRecordingStore } from 'src/call/recordingStore';
 import { takeRoomAccess } from 'src/call/pendingAccess';
 import type { CallState, RoomAccess } from 'src/call/types';
 import { useCallLayout } from 'src/call/useCallLayout';
+import { useBackPress } from 'src/navigation/useBackPress';
 import { useWaitingParticipants } from 'src/rooms/useWaitingParticipants';
 import { firstWaiting } from 'src/rooms/waitingQueue';
 import { CallControlBar } from 'src/screens/room/callControlBar';
 import { CallPanels, type Panel } from 'src/screens/room/callPanels';
 import { CallHeader } from 'src/screens/room/callHeader';
 import { HandBanner } from 'src/screens/room/handBanner';
+import { LeaveSheet } from 'src/screens/room/leaveSheet';
 import { RaisedHandsBanner } from 'src/screens/room/raisedHandsBanner';
 import { ReactionOverlay } from 'src/screens/room/reactionOverlay';
 import { RecordingIndicator } from 'src/screens/room/recordingIndicator';
@@ -245,6 +247,9 @@ export function CallScreen(): React.ReactElement {
   // `useMemo`, et une session jetée laisse derrière elle une Room vivante —
   // donc un micro, une caméra et un transport que plus personne ne fermera.
   const [session] = useState(createCallSession);
+
+  // « Quitter la réunion ? », posée par le bouton retour d'Android.
+  const [isLeaveAsked, setIsLeaveAsked] = useState(false);
 
   // `subscribe()` ne pousse pas l'état courant : il n'enregistre l'abonné que
   // pour les transitions suivantes. Lire `getState()` ici est ce qui rend
@@ -1058,6 +1063,18 @@ export function CallScreen(): React.ReactElement {
 
   const message: MessageKey | null =
     failure ?? (callState.status === 'disconnected' ? toDisconnectMessage(callState.reason) : null);
+  const isConnecting = callState.status === 'idle' || callState.status === 'connecting';
+
+  // Le retour d'Android défait d'abord ce qui est ouvert. Sans rien d'ouvert, il
+  // ferait sortir de la réunion : on le demande. Avant qu'elle ne s'ouvre, et
+  // sur l'écran d'erreur, il n'y a rien à perdre, donc rien à demander.
+  useBackPress(() => {
+    if (message !== null || isConnecting) handleLeave();
+    else if (fullscreenTile !== null) handleExitFullscreen();
+    else if (panel === 'chat') handleCloseChat();
+    else if (panel === 'participants') openPanel('none');
+    else setIsLeaveAsked(true);
+  });
 
   if (message !== null) {
     return (
@@ -1074,7 +1091,7 @@ export function CallScreen(): React.ReactElement {
     );
   }
 
-  if (callState.status === 'idle' || callState.status === 'connecting') {
+  if (isConnecting) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator testID="call-connecting" />
@@ -1270,6 +1287,12 @@ export function CallScreen(): React.ReactElement {
         effect={areEffectsSupported() ? effect : null}
         onEffectSelect={handleEffectSelect}
         onLeave={handleLeave}
+      />
+
+      <LeaveSheet
+        visible={isLeaveAsked}
+        onLeave={handleLeave}
+        onSheetDismiss={() => setIsLeaveAsked(false)}
       />
 
       {/* Dernier enfant de `styles.root` : peint au-dessus de tout le reste de

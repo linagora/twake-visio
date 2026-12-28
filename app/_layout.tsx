@@ -135,7 +135,11 @@ export default function RootLayout(): React.ReactElement | null {
             séance rend donc les icônes sombres sans que personne ne le
             redemande. */}
         <StatusBar style="dark" />
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false }}>
+          {/* Sur iPhone, un glissement depuis le bord ferait sortir de la
+              réunion par accident, et sans rien demander. */}
+          <Stack.Screen name="room/[slug]/call" options={{ gestureEnabled: false }} />
+        </Stack>
       </PaperProvider>
     </SafeAreaProvider>
   );
