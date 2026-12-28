@@ -94,6 +94,7 @@
   "participants.mute": "Tắt tiếng",
   "participants.remove": "Xóa",
   "participants.promote": "Đặt làm quản trị viên",
+  "participants.demote": "Gỡ quyền quản trị viên",
   "waiting.knocking": "{{name}} muốn tham gia",
   "waiting.admit": "Cho vào",
   "waiting.refuse": "Từ chối",

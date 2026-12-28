@@ -94,6 +94,7 @@
   "participants.mute": "Couper le micro",
   "participants.remove": "Expulser",
   "participants.promote": "Passer administrateur",
+  "participants.demote": "Retirer le rôle d'administrateur",
   "waiting.knocking": "{{name}} demande à entrer",
   "waiting.admit": "Admettre",
   "waiting.refuse": "Refuser",

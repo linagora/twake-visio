@@ -94,6 +94,7 @@
   "participants.mute": "Отключить микрофон",
   "participants.remove": "Удалить",
   "participants.promote": "Назначить администратором",
+  "participants.demote": "Снять права администратора",
   "waiting.knocking": "{{name}} хочет присоединиться",
   "waiting.admit": "Впустить",
   "waiting.refuse": "Отклонить",

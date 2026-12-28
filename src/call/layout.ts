@@ -2,6 +2,7 @@ import type { VideoTrackProps } from '@livekit/react-native';
 
 import { GRID_GAP, TILE_ASPECT, gridCapacity, packGrid, type Box } from 'src/call/grid';
 import type { FacingMode } from 'src/call/media';
+import type { RoomRole } from 'src/call/roles';
 
 // La référence de piste que `VideoTrack` accepte. Elle est prise sur les props
 // du composant plutôt qu'importée de `@livekit/components-react` : ce paquet-là
@@ -38,6 +39,10 @@ export type ParticipantView = {
   // peut vouloir la couper côté serveur quoi qu'il en soit ; c'est l'ABSENCE
   // de publication qui rend l'action sans objet.
   readonly micTrackSid: string | null;
+  // Le rôle dans le salon, `null` si le serveur n'en annonce aucun de connu.
+  readonly role: RoomRole | null;
+  // Entrée avec un compte. Le serveur refuse de donner un rôle à qui n'en a pas.
+  readonly hasAccount: boolean;
   // `null` quand la caméra n'est pas publiée, qu'elle est coupée, ou que la
   // piste n'est pas souscrite. Les trois se ressemblent à l'écran : il n'y a
   // pas d'image.

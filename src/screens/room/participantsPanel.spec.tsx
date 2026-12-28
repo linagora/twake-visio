@@ -40,11 +40,15 @@ async function openActions(index = 0): Promise<void> {
 // `micTrackSid` non nul par défaut : une personne en séance publie un micro,
 // et c'est ce qui rend « Couper le micro » disponible. Le cas nul a son propre
 // test — l'action doit alors disparaître, faute de `track_sid` à envoyer.
+//
+// Un membre avec un compte par défaut : c'est la seule personne à qui les trois
+// actions se proposent. Propriétaire, administrateur et invité ont leurs tests.
 const view = (
   identity: string,
   name: string,
   isLocal = false,
   micTrackSid: string | null = `TR_${identity}`,
+  overrides: Partial<ParticipantView> = {},
 ): ParticipantView => ({
   identity,
   name,
@@ -57,6 +61,9 @@ const view = (
   screen: null,
   screenSince: null,
   handRaisedAt: null,
+  role: 'member',
+  hasAccount: true,
+  ...overrides,
 });
 
 // `getAllByTestId` rend un tableau ; `noUncheckedIndexedAccess` refuse d'y
@@ -241,6 +248,96 @@ describe('ParticipantsPanel', () => {
     expect(screen.getByTestId('participant-promote')).toBeTruthy();
   });
 
+  it("ne propose pas de rôle à qui n'a pas de compte", async () => {
+    // Le serveur répond 404 : un rôle s'attache à un compte, et un invité n'en a
+    // pas. Bob, qui en a un, prouve que la ligne existe bien par ailleurs.
+    await render(
+      withPaper(
+        <ParticipantsPanel
+          participants={[
+            view('PA_1', 'Ada', false, 'TR_1', { hasAccount: false }),
+            view('PA_2', 'Bob'),
+          ]}
+          canModerate
+          onMute={jest.fn()}
+          onRemove={jest.fn()}
+          onRole={jest.fn()}
+        />,
+      ),
+    );
+
+    await openActions(0);
+    expect(screen.queryByTestId('participant-promote')).toBe(null);
+    expect(screen.queryByTestId('participant-demote')).toBe(null);
+    expect(screen.getByTestId('participant-remove')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('participant-remove'));
+
+    await openActions(1);
+    expect(screen.getByTestId('participant-promote')).toBeTruthy();
+  });
+
+  it('propose de retirer son rôle à un administrateur, au lieu de le lui redonner', async () => {
+    const onRole = jest.fn();
+
+    await render(
+      withPaper(
+        <ParticipantsPanel
+          participants={[view('PA_1', 'Ada', false, 'TR_1', { role: 'administrator' })]}
+          canModerate
+          onMute={jest.fn()}
+          onRemove={jest.fn()}
+          onRole={onRole}
+        />,
+      ),
+    );
+    await openActions();
+
+    expect(screen.queryByTestId('participant-promote')).toBe(null);
+    expect(screen.getByTestId('participant-demote-title')).toHaveTextContent('participants.demote');
+    await fireEvent.press(screen.getByTestId('participant-demote'));
+
+    expect(onRole).toHaveBeenCalledWith('PA_1', 'member');
+  });
+
+  it('ne propose que de couper le micro du propriétaire', async () => {
+    // Le serveur refuse de rétrograder un propriétaire, et le client web ne
+    // propose ni de l'expulser ni de changer son rôle.
+    await render(
+      withPaper(
+        <ParticipantsPanel
+          participants={[view('PA_1', 'Ada', false, 'TR_1', { role: 'owner' })]}
+          canModerate
+          onMute={jest.fn()}
+          onRemove={jest.fn()}
+          onRole={jest.fn()}
+        />,
+      ),
+    );
+    await openActions();
+
+    expect(screen.getByTestId('participant-mute')).toBeTruthy();
+    expect(screen.queryByTestId('participant-remove')).toBe(null);
+    expect(screen.queryByTestId('participant-promote')).toBe(null);
+    expect(screen.queryByTestId('participant-demote')).toBe(null);
+  });
+
+  it("n'offre aucune cible quand il n'y a rien à proposer", async () => {
+    // Un propriétaire qui ne publie aucun micro : la feuille s'ouvrirait vide.
+    await render(
+      withPaper(
+        <ParticipantsPanel
+          participants={[view('PA_1', 'Ada', false, null, { role: 'owner' })]}
+          canModerate
+          onMute={jest.fn()}
+          onRemove={jest.fn()}
+          onRole={jest.fn()}
+        />,
+      ),
+    );
+
+    expect(screen.queryByTestId('participant-actions')).toBe(null);
+  });
+
   it('ne pose jamais les trois actions sur la ligne elle-même', async () => {
     // LE test de non-régression du défaut mesuré sur appareil : `List.Item`
     // pose son `right` sur la MÊME ligne que le titre et ne le fait jamais
@@ -315,6 +412,25 @@ describe('ParticipantsPanel', () => {
       await waitFor(() => expect(screen.queryByTestId('participant-mute')).toBe(null));
     },
   );
+
+  it('referme la feuille après avoir retiré le rôle, en plus de le retirer', async () => {
+    await render(
+      withPaper(
+        <ParticipantsPanel
+          participants={[view('PA_1', 'Ada', false, 'TR_1', { role: 'administrator' })]}
+          canModerate
+          onMute={jest.fn()}
+          onRemove={jest.fn()}
+          onRole={jest.fn()}
+        />,
+      ),
+    );
+    await openActions();
+
+    await fireEvent.press(screen.getByTestId('participant-demote'));
+
+    await waitFor(() => expect(screen.queryByTestId('participant-mute')).toBe(null));
+  });
 
   it("n'offre pas la cible d'actions sans droit de modérer", async () => {
     await render(
