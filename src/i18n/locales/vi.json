@@ -18,6 +18,7 @@
   "home.create": "Cuộc họp mới",
   "home.signOut": "Đăng xuất",
   "room.name": "Tên cuộc họp",
+  "room.access": "Quyền vào cuộc họp",
   "room.accessPublic": "Bất kỳ ai có liên kết đều có thể vào mà không cần phê duyệt",
   "room.accessTrusted": "Chỉ những người đã xác thực mới có thể vào trực tiếp",
   "room.accessRestricted": "Chỉ những người được mời rõ ràng mới có thể vào",

@@ -18,6 +18,7 @@
   "home.create": "Nueva reunión",
   "home.signOut": "Cerrar sesión",
   "room.name": "Nombre de la reunión",
+  "room.access": "Acceso a la reunión",
   "room.accessPublic": "Cualquier persona con el enlace puede entrar sin aprobación",
   "room.accessTrusted": "Solo las personas autenticadas entran directamente",
   "room.accessRestricted": "Solo las personas invitadas explícitamente pueden entrar",

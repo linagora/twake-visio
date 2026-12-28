@@ -18,6 +18,7 @@
   "home.create": "New meeting",
   "home.signOut": "Sign out",
   "room.name": "Meeting name",
+  "room.access": "Meeting access",
   "room.accessPublic": "Anyone with the link can enter without approval",
   "room.accessTrusted": "Only authenticated people enter directly",
   "room.accessRestricted": "Only explicitly invited people can enter",

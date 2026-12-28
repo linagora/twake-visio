@@ -238,7 +238,7 @@ export function CreateRoomScreen(): React.ReactElement {
         </View>
 
         <View style={styles.group}>
-          <SectionLabel label={t('settings.rows.defaultAccess')} testID="create-access-label" />
+          <SectionLabel label={t('room.access')} testID="create-access-label" />
           {/* `Pressable` plutôt qu'un `RadioButton.Item`, mais avec sa SÉMANTIQUE :
             `accessibilityRole="radio"` et `accessibilityState.checked`. C'est ce
             que `toBeChecked()` observe, et c'est aussi ce qu'un lecteur d'écran
