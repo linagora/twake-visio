@@ -60,6 +60,7 @@ UID:point-quotidien
 DTSTART:20260803T080000Z
 DTEND:20260803T083000Z
 SUMMARY:Point quotidien
+STATUS:CONFIRMED
 X-OPENPAAS-VIDEOCONFERENCE:https://meet.twake-dev.maudet.cloud/aaa-bbb-ccc
 RECURRENCE-ID:20260803T080000Z
 END:VEVENT
@@ -68,6 +69,7 @@ UID:point-quotidien
 DTSTART:20260804T090000Z
 DTEND:20260804T093000Z
 SUMMARY:Point déplacé
+STATUS:TENTATIVE
 X-OPENPAAS-VIDEOCONFERENCE:https://meet.twake-dev.maudet.cloud/aaa-bbb-ccc
 RECURRENCE-ID:20260804T080000Z
 END:VEVENT
@@ -83,6 +85,14 @@ describe('readEvents', () => {
 
   it('ne donne aucune date de série à une réunion unique', () => {
     expect(readEvents(REAL).map((e) => e.recurrenceId)).toEqual([null]);
+  });
+
+  it('écarte une date annulée, et garde les autres', () => {
+    // Un agenda garde les réunions annulées par leur organisateur : les montrer
+    // enverrait quelqu'un dans un salon vide.
+    const cancelled = EXPANDED.replace('STATUS:TENTATIVE', 'STATUS:CANCELLED');
+
+    expect(readEvents(cancelled).map((e) => e.summary)).toEqual(['Point quotidien']);
   });
 
   it('lit un évènement réel du serveur, fuseau nommé compris', () => {

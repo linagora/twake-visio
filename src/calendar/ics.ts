@@ -164,7 +164,7 @@ const URL_IN_TEXT = /https?:\/\/[^\s"'<>\\]+/;
 
 /**
  * Les réunions d'un contenu iCalendar : une par `VEVENT` qui porte un lien de
- * visioconférence.
+ * visioconférence et n'est pas annulé.
  *
  * Une série dépliée par le serveur arrive en PLUSIEURS `VEVENT`, un par date.
  *
@@ -207,6 +207,9 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
 
   for (const property of properties) {
     switch (property.name) {
+      case 'STATUS':
+        if (property.value === 'CANCELLED') return null;
+        break;
       case 'UID':
         uid = property.value;
         break;
