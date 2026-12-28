@@ -48,11 +48,16 @@ export async function chooseLanguage(language: SupportedLocale | null): Promise<
   await i18next.changeLanguage(resolveLocale());
 }
 
+let loading: Promise<unknown> | null = null;
+
+// Deux appelants, une seule initialisation : la coque de l'application, et la
+// tâche de fond qui programme les rappels sans qu'aucun écran n'existe.
 export async function initI18n(): Promise<void> {
-  await i18next.use(initReactI18next).init({
+  loading ??= i18next.use(initReactI18next).init({
     resources,
     lng: resolveLocale(),
     fallbackLng: 'en',
     interpolation: { escapeValue: false },
   });
+  await loading;
 }
