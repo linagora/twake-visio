@@ -21,6 +21,7 @@ jest.mock('react-i18next', () => ({
 const mockReplace = jest.fn();
 
 jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
 jest.mock('src/auth/accounts', () => ({ getActiveAccount: jest.fn() }));
 jest.mock('src/auth/login', () => ({ signOut: jest.fn(async () => undefined) }));
 jest.mock('src/i18n', () => ({ chooseLanguage: jest.fn(async () => undefined) }));
@@ -43,6 +44,7 @@ jest.mock('src/notifications/permission', () => ({
 }));
 
 const accounts = jest.requireMock('src/auth/accounts') as { getActiveAccount: jest.Mock };
+const browser = jest.requireMock('expo-web-browser') as { openBrowserAsync: jest.Mock };
 const prefs = jest.requireMock('src/settings/preferences') as {
   readPreferences: jest.Mock;
   writePreference: jest.Mock;
@@ -62,6 +64,32 @@ const DEFAULTS = {
   language: null,
   reminderLeadMinutes: null,
 };
+
+describe('ReglagesScreen, les règles de confidentialité', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    prefs.readPreferences.mockReturnValue(DEFAULTS);
+    agenda.useAgendaAvailable.mockReturnValue(false);
+    accounts.getActiveAccount.mockReturnValue(null);
+  });
+
+  it('les ouvre dans le navigateur', async () => {
+    await render(<ReglagesScreen />);
+
+    await fireEvent.press(screen.getByTestId('settings-privacy-btn'));
+
+    expect(browser.openBrowserAsync).toHaveBeenCalledWith(
+      'https://github.com/linagora/twake-visio/blob/main/PRIVACY.md',
+    );
+  });
+
+  it('nomme la rangée et pose sa couleur', async () => {
+    await render(<ReglagesScreen />);
+
+    expect(screen.getByTestId('settings-privacy')).toHaveTextContent('settings.privacyPolicy');
+    expect(screen.getByTestId('settings-privacy')).toHaveStyle({ color: tokens.color.textPrimary });
+  });
+});
 
 describe('ReglagesScreen', () => {
   beforeEach(() => {

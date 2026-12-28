@@ -29,8 +29,13 @@ jest.mock('react-i18next', () => ({
 // CHARGEMENT dès l'import sans ce double. Même préambule que
 // `joinSheet.spec.tsx` et `home.spec.tsx`.
 jest.mock('expo-clipboard', () => ({ getStringAsync: jest.fn(async () => '') }));
+jest.mock('expo-web-browser', () => ({
+  openAuthSessionAsync: jest.fn(),
+  openBrowserAsync: jest.fn(async () => ({ type: 'opened' })),
+}));
 
 const clipboard = jest.requireMock('expo-clipboard') as { getStringAsync: jest.Mock };
+const browser = jest.requireMock('expo-web-browser') as { openBrowserAsync: jest.Mock };
 
 // L'écran monte désormais `JoinSheet`, qui vit dans un `Portal` : sans
 // `PaperProvider` ancêtre le rendu jette un `AggregateError` peu bavard, que
@@ -71,6 +76,21 @@ describe('WelcomeScreen', () => {
     await renderWelcome();
 
     expect(screen.getByTestId('welcome-tile')).toBeTruthy();
+  });
+
+  // Ici aussi, et pas seulement dans les Réglages : un invité n'y entre jamais.
+  it('ouvre les règles de confidentialité dans le navigateur', async () => {
+    await renderWelcome();
+
+    expect(screen.getByTestId('privacy-btn-text')).toHaveTextContent('settings.privacyPolicy');
+    expect(screen.getByTestId('privacy-btn-text')).toHaveStyle({
+      color: tokens.color.textSecondary,
+    });
+    await fireEvent.press(screen.getByTestId('privacy-btn'));
+
+    expect(browser.openBrowserAsync).toHaveBeenCalledWith(
+      'https://github.com/linagora/twake-visio/blob/main/PRIVACY.md',
+    );
   });
 
   describe('le titre bicolore', () => {
