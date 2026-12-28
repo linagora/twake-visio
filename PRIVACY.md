@@ -69,6 +69,10 @@ l'instance**, selon ses propres règles. Si vous utilisez `meet.linagora.com`,
 c'est LINAGORA ; si votre employeur héberge la sienne, c'est lui. En cas de
 doute, demandez à votre administrateur quelle instance vous utilisez.
 
+Si quelqu'un lance un **enregistrement** ou une **transcription** de la réunion,
+c'est le serveur de l'instance qui les réalise et les conserve, jamais votre
+téléphone. L'application le signale à l'écran, à tous les participants.
+
 ## Arrière-plan : ce que Google reçoit sur Android
 
 **Le calcul du flou et des images d'arrière-plan est entièrement local**, par ML
@@ -191,6 +195,10 @@ Your meeting content is therefore processed by **the organisation running the
 instance**, under its own policy. On `meet.linagora.com` that is LINAGORA; on a
 self-hosted instance it is whoever runs it. If unsure, ask your administrator
 which instance you use.
+
+If someone starts a **recording** or a **transcription** of the meeting, the
+instance's server makes it and keeps it, never your phone. The app says so on
+screen, to every participant.
 
 ## Background: what Google receives on Android
 
