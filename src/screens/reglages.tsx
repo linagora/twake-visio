@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import Constants from 'expo-constants';
+import { openBrowserAsync } from 'expo-web-browser';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -8,6 +9,7 @@ import { getActiveAccount } from 'src/auth/accounts';
 import { useAgendaAvailable } from 'src/calendar/useAgendaAvailable';
 import { instanceLabel } from 'src/instance/label';
 import { signOut } from 'src/auth/login';
+import { PRIVACY_POLICY_URL } from 'src/constants';
 import type { AccessLevel } from 'src/call/types';
 import { chooseLanguage } from 'src/i18n';
 import type { TextKey } from 'src/i18n/keys';
@@ -262,10 +264,23 @@ export function ReglagesScreen(): React.ReactElement {
 
         <SurfaceCard>
           <Pressable
+            accessibilityRole="link"
+            onPress={() => void openBrowserAsync(PRIVACY_POLICY_URL)}
+            style={styles.action}
+            testID="settings-privacy-btn"
+          >
+            <Text style={styles.privacyLabel} testID="settings-privacy">
+              {t('settings.privacyPolicy')}
+            </Text>
+          </Pressable>
+        </SurfaceCard>
+
+        <SurfaceCard>
+          <Pressable
             onPress={() => {
               void signOut().then(() => router.replace('/welcome'));
             }}
-            style={styles.signOut}
+            style={styles.action}
             testID="settings-signout-btn"
           >
             <Text style={styles.signOutLabel} testID="settings-signout">
@@ -292,8 +307,14 @@ export function ReglagesScreen(): React.ReactElement {
 }
 
 const styles = StyleSheet.create({
+  action: { justifyContent: 'center', minHeight: 52, paddingHorizontal: 16 },
   content: { gap: 18, padding: 18 },
   group: { gap: 9 },
+  privacyLabel: {
+    color: tokens.color.textPrimary,
+    fontFamily: tokens.font.bold,
+    fontSize: tokens.typography.rowTitle.fontSize,
+  },
   profile: { alignItems: 'center', flexDirection: 'row', gap: 14, padding: 18 },
   profileEmail: {
     color: tokens.color.textMeta,
@@ -312,7 +333,6 @@ const styles = StyleSheet.create({
   },
   profileText: { flex: 1, gap: 4 },
   root: { backgroundColor: tokens.color.appBackground, flex: 1 },
-  signOut: { justifyContent: 'center', minHeight: 52, paddingHorizontal: 16 },
   signOutLabel: {
     color: tokens.color.danger,
     fontFamily: tokens.font.bold,

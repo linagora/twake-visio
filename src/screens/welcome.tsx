@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router';
+import { openBrowserAsync } from 'expo-web-browser';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
@@ -7,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { startGuestSession } from 'src/auth/guest';
 import { signIn } from 'src/auth/login';
-import { DEFAULT_SERVER_URL } from 'src/constants';
+import { DEFAULT_SERVER_URL, PRIVACY_POLICY_URL } from 'src/constants';
 import { useLeaveCallback } from 'src/navigation/leaveCallback';
 import { JoinSheet } from 'src/screens/joinSheet';
 import { BrandTile } from 'src/ui/brandTile';
@@ -110,6 +111,16 @@ export function WelcomeScreen(): React.ReactElement {
           textColor={tokens.color.brandStrong}
         >
           {t('welcome.orgServer')}
+        </Button>
+        <Button
+          accessibilityRole="link"
+          compact
+          mode="text"
+          onPress={() => void openBrowserAsync(PRIVACY_POLICY_URL)}
+          testID="privacy-btn"
+          textColor={tokens.color.textSecondary}
+        >
+          {t('settings.privacyPolicy')}
         </Button>
       </View>
 
