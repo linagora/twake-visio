@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { DeviceEventEmitter } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { mediaDevices } from '@livekit/react-native-webrtc';
 
@@ -835,6 +837,54 @@ describe('le pré-join en invité', () => {
     await waitFor(() =>
       expect(screen.getByTestId('prejoin-name-input')).toHaveProp('maxLength', 50),
     );
+  });
+
+  // Le champ borde le bas de l'écran : sans évitement, un invité tapait son nom
+  // sans le voir. Mêmes mesures d'iPhone que `formSheet.spec.tsx`, et 296 pour
+  // la même raison : le pied d'écran s'écarte déjà des 34 de l'indicateur
+  // d'accueil.
+  describe('devant le clavier', () => {
+    const FRAME = { height: 874, width: 402, x: 0, y: 0 };
+
+    async function reachNameField(): Promise<void> {
+      jest.spyOn(visitor, 'getVisitor').mockReturnValue(GUEST);
+      jest.spyOn(rooms, 'fetchRoom').mockResolvedValue(ROOM);
+      await render(
+        <SafeAreaProvider
+          initialMetrics={{ frame: FRAME, insets: { bottom: 34, left: 0, right: 0, top: 59 } }}
+        >
+          {prejoin()}
+        </SafeAreaProvider>,
+      );
+      await waitFor(() => expect(screen.getByTestId('prejoin-name-input')).toBeOnTheScreen());
+    }
+
+    it('remonte le nom et « Rejoindre » avec lui', async () => {
+      await reachNameField();
+      await fireEvent(screen.getByTestId('prejoin-root'), 'layout', {
+        nativeEvent: { layout: FRAME },
+        persist: jest.fn(),
+      });
+
+      await act(async () => {
+        DeviceEventEmitter.emit('keyboardWillShow', {
+          duration: 250,
+          easing: 'keyboard',
+          endCoordinates: { height: 330, screenX: 0, screenY: 544, width: 402 },
+        });
+      });
+
+      expect(screen.getByTestId('prejoin-root')).toHaveStyle({ paddingBottom: 296 });
+    });
+
+    // 18 (la marge du pied) + 34 : la racine ne peut pas porter cet écart,
+    // `KeyboardAvoidingView` y écrase `paddingBottom`.
+    it('écarte le pied d’écran de l’indicateur d’accueil', async () => {
+      await reachNameField();
+
+      expect(screen.getByTestId('prejoin-footer')).toHaveStyle({ paddingBottom: 52 });
+      expect(screen.getByTestId('prejoin-root')).toHaveStyle({ paddingBottom: 0, paddingTop: 59 });
+    });
   });
 
   // Masquer, jamais griser : AGENTS.md interdit `disabled` sur cet écran sombre.

@@ -2,8 +2,8 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { KeyboardAvoidingView, StyleSheet, Text, View } from 'react-native';
 import { Modal, Portal } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { keyboardMode } from 'src/ui/keyboard';
 import { tokens } from 'src/ui/tokens';
 
 type Props = {
@@ -28,10 +28,6 @@ type Props = {
 //   clavier y soit ajouté ». Il n'en a pas. Celle-ci en a un, et c'est sa
 //   raison d'exister — la feuille « Rejoindre » est ENTIÈREMENT une saisie.
 //
-// Y ajouter l'évitement plutôt que d'écrire ce fichier aurait touché un fichier
-// que cinq branches en vol modifient, et `src/ui/keyboard.ts` que neuf
-// modifient. On ne fait que LIRE ce dernier.
-//
 // Ce que `Modal` apporte sans qu'on l'écrive : l'appui sur le fond referme, le
 // bouton retour d'Android aussi, les encarts de zone sûre sont reportés en
 // marges, et rien n'est monté à l'état fermé (`Modal.tsx:182`) — d'où les
@@ -44,46 +40,59 @@ export function FormSheet({
   testID,
 }: Props): React.ReactElement {
   const { t } = useTranslation();
+  const { bottom } = useSafeAreaInsets();
 
   return (
     <Portal>
-      <Modal
-        contentContainerStyle={styles.surface}
-        onDismiss={onSheetDismiss}
-        // Le défaut de Paper est la chaîne anglaise en dur `'Close modal'`
-        // (`Modal.tsx:107`), ce qu'interdit la règle « aucune chaîne en dur ».
-        overlayAccessibilityLabel={t('join.close')}
-        style={styles.wrapper}
-        testID={testID}
-        visible={visible}
-      >
-        {/* `keyboardMode()` rend `'resize'` sur Android, qui n'est PAS une
-            valeur de `behavior` : elle veut dire « ne rien faire », la fenêtre
-            y étant déjà redimensionnée (`src/ui/keyboard.ts:3-7`). D'où le
-            ternaire, repris tel quel de `call.tsx:919` plutôt que réinventé —
-            passer la valeur directement ne compile pas.
+      {/* AUTOUR de la feuille, jamais dedans. `KeyboardAvoidingView` compare le
+          haut du clavier, donné dans la fenêtre, à son propre cadre, donné dans
+          son PARENT : posée dans la feuille, elle se croyait en haut de l'écran
+          et ne s'écartait de rien.
 
-            `behavior` est par ailleurs une prop que `KeyboardAvoidingView`
-            CONSOMME : elle n'atteint jamais l'élément hôte, donc aucune
-            assertion dessus — elle serait verte dans les deux états. C'est
-            l'une des trois instances de cette borne mesurées dans `AGENTS.md`. */}
-        <KeyboardAvoidingView
-          behavior={keyboardMode() === 'padding' ? 'padding' : undefined}
-          style={styles.avoider}
-        >
-          <View style={styles.handle} testID={`${testID}-handle`} />
-          <Text style={styles.title} testID={`${testID}-title`}>
-            {title}
-          </Text>
-          {children}
-        </KeyboardAvoidingView>
-      </Modal>
+          Le même rembourrage sur Android : l'app y est en bord à bord
+          (`edgeToEdgeEnabled`), donc le clavier recouvre la fenêtre sans la
+          rétrécir, malgré `adjustResize` dans le manifeste.
+
+          `-bottom` parce que `Modal` s'écarte déjà de l'indicateur d'accueil.
+          `box-none` parce que ces deux vues couvrent l'écran en permanence,
+          feuille fermée comprise. */}
+      <KeyboardAvoidingView
+        behavior="padding"
+        keyboardVerticalOffset={-bottom}
+        pointerEvents="box-none"
+        style={StyleSheet.absoluteFill}
+        testID={`${testID}-avoider`}
+      >
+        {/* `Modal` est en position absolue : il ignore le rembourrage de son
+            parent. C'est cette vue, dans le flux, qui rétrécit à sa place. */}
+        <View pointerEvents="box-none" style={styles.area} testID={`${testID}-area`}>
+          <Modal
+            contentContainerStyle={styles.surface}
+            onDismiss={onSheetDismiss}
+            // Le défaut de Paper est la chaîne anglaise en dur `'Close modal'`
+            // (`Modal.tsx:107`), ce qu'interdit la règle « aucune chaîne en dur ».
+            overlayAccessibilityLabel={t('join.close')}
+            style={styles.wrapper}
+            testID={testID}
+            visible={visible}
+          >
+            <View style={styles.content}>
+              <View style={styles.handle} testID={`${testID}-handle`} />
+              <Text style={styles.title} testID={`${testID}-title`}>
+                {title}
+              </Text>
+              {children}
+            </View>
+          </Modal>
+        </View>
+      </KeyboardAvoidingView>
     </Portal>
   );
 }
 
 const styles = StyleSheet.create({
-  avoider: { gap: 16 },
+  area: { flex: 1 },
+  content: { gap: 16 },
   // La poignée du mockup : 42 × 4, centrée.
   handle: {
     alignSelf: 'center',
