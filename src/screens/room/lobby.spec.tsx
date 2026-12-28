@@ -354,12 +354,15 @@ describe("LobbyScreen, chemin d'admission", () => {
 
     await render(<LobbyScreen />);
     await waitFor(() => expect(screen.getByTestId('lobby-waiting')).toBeTruthy());
-    // Tour par tour : une seule avance de onze minutes ferait partir toutes les
-    // demandes d'un coup, et la garde d'une demande à la fois les avalerait.
-    for (let elapsed = 0; elapsed < 11 * 60_000; elapsed += 3000) {
-      await tick();
-    }
+    // La variante `Async` rend la main entre deux tours : avec l'autre, toutes
+    // les demandes partiraient d'un coup, et la garde d'une demande à la fois les
+    // avalerait. Et un seul `act` pour les 220 tours : un par tour dépassait le
+    // délai de Jest dès que la machine était chargée.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(11 * 60_000);
+    });
     const callsAfterElevenMinutes = entry.mock.calls.length;
+    expect(callsAfterElevenMinutes).toBe(221);
 
     await tick();
 
