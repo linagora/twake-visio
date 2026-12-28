@@ -1,5 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import React from 'react';
+import { DeviceEventEmitter, Platform } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import * as login from 'src/auth/login';
 import * as emailResolution from 'src/instance/emailResolution';
@@ -15,6 +17,10 @@ jest.mock('expo-router', () => ({
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
+jest.mock(
+  'react-native-safe-area-context',
+  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
+);
 
 const ACCOUNT: login.LoginResult = {
   ok: true,
@@ -238,6 +244,62 @@ describe('ServerScreen', () => {
     await fireEvent.press(screen.getByTestId('server-header-back'));
 
     expect(mockReplace).toHaveBeenCalledWith('/welcome');
+  });
+});
+
+// Un écran d'iPhone : 874 de haut, dont 34 d'indicateur d'accueil. Le clavier en
+// occupe 330, son bord haut est donc à 544.
+describe('ServerScreen, devant le clavier', () => {
+  const FRAME = { height: 874, width: 402, x: 0, y: 0 };
+  const KEYBOARD = {
+    duration: 250,
+    easing: 'keyboard',
+    endCoordinates: { height: 330, screenX: 0, screenY: 544, width: 402 },
+  };
+
+  async function renderMeasured(): Promise<void> {
+    await render(
+      <SafeAreaProvider
+        initialMetrics={{ frame: FRAME, insets: { bottom: 34, left: 0, right: 0, top: 59 } }}
+      >
+        <ServerScreen />
+      </SafeAreaProvider>,
+    );
+    // RNTL ne dispose aucune vue : la mesure que l'appareil ferait seul est
+    // donnée ici.
+    await fireEvent(screen.getByTestId('server-root'), 'layout', {
+      nativeEvent: { layout: FRAME },
+      persist: jest.fn(),
+    });
+  }
+
+  // 296 et non 330 : le contenu s'écarte déjà des 34 de l'indicateur d'accueil.
+  it.each([
+    { hide: 'keyboardWillHide', os: 'ios', show: 'keyboardWillShow' },
+    { hide: 'keyboardDidHide', os: 'android', show: 'keyboardDidShow' },
+  ] as const)('monte puis redescend avec lui sur $os', async ({ hide, os, show }) => {
+    jest.replaceProperty(Platform, 'OS', os);
+    await renderMeasured();
+
+    await act(async () => {
+      DeviceEventEmitter.emit(show, KEYBOARD);
+    });
+    expect(screen.getByTestId('server-root')).toHaveStyle({ paddingBottom: 296 });
+
+    await act(async () => {
+      DeviceEventEmitter.emit(hide, KEYBOARD);
+    });
+    expect(screen.getByTestId('server-root')).toHaveStyle({ paddingBottom: 0 });
+  });
+
+  it("garde le champ et le bouton DANS la vue qui s'écarte, encoche comprise", async () => {
+    await renderMeasured();
+
+    const content = within(screen.getByTestId('server-root'));
+
+    expect(content.getByTestId('email-input')).toBeTruthy();
+    expect(content.getByTestId('server-continue-btn')).toBeTruthy();
+    expect(content.getByTestId('server-content')).toHaveStyle({ paddingBottom: 34 });
   });
 });
 
