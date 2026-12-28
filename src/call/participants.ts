@@ -15,7 +15,12 @@ import type { VideoTrackRef, ParticipantView, RoomView } from 'src/call/layout';
 // La bascule de caméra frontale/arrière n'y figure pas : elle passe par
 // `restartTrack`, que `VideoTrack` suit lui-même via `TrackEvent.Restarted` sur
 // la piste. La publication, elle, ne change pas.
+//
+// `RoomEvent.Connected` aussi : LiveKit pose le nom local à la connexion, avant
+// de relayer les événements du participant. Seul cet événement-là dit que le
+// nom est arrivé.
 export const ROOM_VIEW_EVENTS = [
+  RoomEvent.Connected,
   RoomEvent.ParticipantConnected,
   RoomEvent.ParticipantDisconnected,
   RoomEvent.ParticipantNameChanged,

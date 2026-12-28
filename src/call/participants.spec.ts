@@ -448,6 +448,7 @@ describe('createRoomViewStore', () => {
     expect(subscribedEvents()).toEqual(
       [
         'activeSpeakersChanged',
+        'connected',
         'localTrackPublished',
         'localTrackUnpublished',
         'participantConnected',
@@ -478,6 +479,25 @@ describe('createRoomViewStore', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     expect(store.getSnapshot()).not.toBe(before);
     expect(store.getSnapshot().remotes.map((p) => p.identity)).toEqual(['bob']);
+  });
+
+  it('relit le nom local quand la séance se connecte', () => {
+    // `livekit-client` pose le nom de la personne à la connexion, AVANT de
+    // relayer les événements du participant : aucun `participantNameChanged`
+    // ne le dit. Seule en séance, micro et caméra coupés, elle resterait
+    // « Participant sans nom » jusqu'au premier événement venu d'ailleurs.
+    const me = person('moi', { isLocal: true });
+    const { room, emit } = fakeRoom(me);
+    const store = createRoomViewStore(room);
+    const listener = jest.fn();
+    store.subscribe(listener);
+    expect(store.getSnapshot().local.name).not.toBe('Ada');
+
+    me.name = 'Ada';
+    emit('connected');
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.getSnapshot().local.name).toBe('Ada');
   });
 
   it('relit la vue sur un changement d’attributs', () => {
