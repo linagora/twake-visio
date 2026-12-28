@@ -1,11 +1,18 @@
+import { openBrowserAsync } from 'expo-web-browser';
+
+import { getActiveAccount } from 'src/auth/accounts';
+import { startGuestSession } from 'src/auth/guest';
 import { APP_SCHEME, DEFAULT_SERVER_URL } from 'src/constants';
+import { listKnownHosts } from 'src/instance/knownInstances';
 import { parseMeetingLink } from 'src/navigation/deepLinks';
 
-export type DeepLinkTarget = {
-  readonly route: string;
-  // Non nul = il faut ouvrir une session invité avant de naviguer.
-  readonly guestServerUrl: string | null;
-};
+export type DeepLinkTarget =
+  | {
+      readonly route: string;
+      // Non nul = il faut ouvrir une session invité avant de naviguer.
+      readonly guestServerUrl: string | null;
+    }
+  | { readonly browserUrl: string };
 
 // `parseMeetingLink` et son allowlist STRICTE, jamais `parsePastedMeeting` :
 // un lien profond arrive sans qu'on l'ait demandé. C'est toute la différence
@@ -13,14 +20,12 @@ export type DeepLinkTarget = {
 export function resolveDeepLink(
   url: string,
   allowedHosts: readonly string[],
-  signedIn: boolean,
+  accountServerUrl: string | null,
 ): DeepLinkTarget | null {
   const slug = parseMeetingLink(url, allowedHosts);
   if (slug === null) return null;
 
   const route = `/room/${slug}/prejoin`;
-  if (signedIn) return { route, guestServerUrl: null };
-
   // `new URL` ne jette plus ici — `parseMeetingLink` a déjà validé la même
   // chaîne plus haut, donc un second appel ne jette pas davantage. Une
   // première version de ce code entourait cet appel d'un `try`/`catch` pour
@@ -37,7 +42,17 @@ export function resolveDeepLink(
   //
   // `protocol`, lui, a toujours été correct sur les deux moteurs : c'est le
   // seul accesseur de ce polyfill qui ne soit pas ancré sur `^https?://`.
-  if (protocol === `${APP_SCHEME}:`) {
+  const hostless = protocol === `${APP_SCHEME}:`;
+
+  if (accountServerUrl !== null) {
+    // Les hôtes reconnus mènent tous à la même instance. Un compte ouvert
+    // ailleurs n'y a pas cette réunion : le navigateur, lui, saura y entrer.
+    const accountHost = new URL(accountServerUrl).host.toLowerCase();
+    if (hostless || allowedHosts.includes(accountHost)) return { route, guestServerUrl: null };
+    return { browserUrl: url };
+  }
+
+  if (hostless) {
     // Un lien `twakevisio://room/<slug>` ne porte aucun hôte exploitable :
     // « room » est un littéral fixe du schéma, jamais une instance. Et rien
     // dans l'application ne génère un tel lien pour le partage — `handleShare`
@@ -50,4 +65,17 @@ export function resolveDeepLink(
   // L'hôte du LIEN, pas le serveur par défaut : le lien dit sur quelle
   // instance la réunion se tient, et c'est la seule source qui le sache.
   return { route, guestServerUrl: `https://${host}` };
+}
+
+export function openDeepLink(url: string, push: (route: string) => void): void {
+  const accountServerUrl = getActiveAccount()?.instance.serverUrl ?? null;
+  const target = resolveDeepLink(url, listKnownHosts(), accountServerUrl);
+  if (target === null) return;
+  if ('browserUrl' in target) {
+    void openBrowserAsync(target.browserUrl);
+    return;
+  }
+  // Avant la navigation : `prejoin.tsx` interroge le serveur dès son montage.
+  if (target.guestServerUrl !== null) startGuestSession(target.guestServerUrl);
+  push(target.route);
 }
