@@ -39,6 +39,9 @@ jest.mock('expo-web-browser', () => ({
   openBrowserAsync: (url: string) => mockOpenBrowser(url),
 }));
 
+const mockOpenURL = jest.fn(async (_url: string) => true);
+jest.mock('expo-linking', () => ({ openURL: (url: string) => mockOpenURL(url) }));
+
 function renderHome(): Promise<unknown> {
   return render(
     <PaperProvider theme={{ animation: { scale: 0 } }}>
@@ -224,14 +227,14 @@ describe('HomeScreen', () => {
       await fireEvent.press(screen.getByTestId('upcoming-join-evt-1'));
 
       expect(mockPush).toHaveBeenCalledWith('/room/mjj-beyv-zai/prejoin');
+      expect(mockOpenURL).not.toHaveBeenCalled();
     });
 
-    it("ne navigue nulle part quand l'URL ne donne aucun salon", async () => {
-      // Une ligne « Rejoindre » qui ne mène nulle part est pire qu'une ligne
-      // absente : `parseMeetingLink` rend `null` sur un hôte inconnu.
+    it("ouvre hors de l'app une réunion tenue sur un autre service", async () => {
+      const meetUrl = 'https://teams.microsoft.com/meet/123456789012?p=abc';
       jest.spyOn(upcoming, 'useUpcomingMeetings').mockReturnValue({
         status: 'ready',
-        events: [{ ...EVENT, meetUrl: 'https://ailleurs.example/abc-defg-hij' }],
+        events: [{ ...EVENT, meetUrl }],
         now: NOW,
       });
       jest.spyOn(accounts, 'getActiveAccount').mockReturnValue(ACCOUNT as never);
@@ -239,6 +242,7 @@ describe('HomeScreen', () => {
       await renderHome();
       await fireEvent.press(screen.getByTestId('upcoming-join-evt-1'));
 
+      expect(mockOpenURL).toHaveBeenCalledWith(meetUrl);
       expect(mockPush).not.toHaveBeenCalled();
     });
 
