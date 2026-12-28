@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import React from 'react';
+import { Platform } from 'react-native';
 
 import { CHAT_MAX_LENGTH, type ChatMessage } from 'src/call/chat';
 import type { ChatSnapshot } from 'src/call/chatStore';
@@ -32,6 +33,10 @@ async function sent(): Promise<boolean> {
 }
 
 describe('ChatPanel', () => {
+  beforeEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it("dit en permanence que rien n'est conservé, fil vide compris", async () => {
     // Ce n'est pas un état d'erreur ni un état vide : c'est la vérité du
     // transport, et une interface qui ne la dit pas ment par omission.
@@ -301,6 +306,25 @@ describe('ChatPanel', () => {
       backgroundColor: tokens.color.surfaceDark,
     });
     expect(screen.getByTestId('chat-input')).toHaveStyle({ color: tokens.color.textDark });
+  });
+
+  it('centre le texte du champ et lui rend ses marges, sur Android', async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+
+    await render(<ChatPanel chat={snapshot([])} onSend={sent} onClose={jest.fn()} />);
+
+    expect(screen.getByTestId('chat-input')).toHaveStyle({
+      textAlignVertical: 'center',
+      paddingTop: tokens.spacing.sm,
+      paddingBottom: tokens.spacing.sm,
+    });
+  });
+
+  // Paper y pose déjà des marges justes : les nôtres décentreraient le texte.
+  it('laisse le champ tel quel sur iOS', async () => {
+    await render(<ChatPanel chat={snapshot([])} onSend={sent} onClose={jest.fn()} />);
+
+    expect(screen.getByTestId('chat-input')).toHaveStyle({ textAlignVertical: 'top' });
   });
 
   // `isLocal` décide de TROIS choses — le côté, le fond, la couleur du texte —
