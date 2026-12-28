@@ -6,7 +6,12 @@ import * as emailResolution from 'src/instance/emailResolution';
 import { ServerScreen } from './server';
 
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+const mockDismissTo = jest.fn();
+let mockCurrentRoute = 'server';
+jest.mock('expo-router', () => ({
+  useNavigationContainerRef: () => ({ getCurrentRoute: () => ({ name: mockCurrentRoute }) }),
+  useRouter: () => ({ dismissTo: mockDismissTo, replace: mockReplace }),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -33,6 +38,7 @@ let connect: jest.SpyInstance<Promise<login.LoginResult>, [string, (string | und
 beforeEach(() => {
   jest.restoreAllMocks();
   jest.clearAllMocks();
+  mockCurrentRoute = 'server';
   resolve = jest.spyOn(emailResolution, 'fetchServerUrlForEmail');
   connect = jest.spyOn(login, 'signIn');
 });
@@ -205,6 +211,22 @@ describe('ServerScreen', () => {
       expect(screen.getByText('server.signInFailed')).toBeTruthy();
     });
     expect(screen.queryByTestId('server-input')).toBe(null);
+    // Rien ne recouvre cet écran : il n'y a pas à y revenir.
+    expect(mockDismissTo).not.toHaveBeenCalled();
+  });
+
+  // `/callback` recouvre cet écran sur Android : l'erreur s'écrivait dessous, et
+  // la personne restait sur « Connexion en cours… ».
+  it('revient ici montrer un échec survenu après le retour du navigateur', async () => {
+    mockCurrentRoute = 'callback';
+    resolve.mockResolvedValue({ ok: true, value: 'https://meet.linagora.com' });
+    connect.mockResolvedValue({ ok: false, error: 'profile-unavailable' });
+
+    await render(<ServerScreen />);
+    await submitEmail('ada@example.org');
+
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/server'));
+    expect(screen.getByText('server.signInFailed')).toBeTruthy();
   });
 
   // Le retour va à `welcome`, et non à `home` : on n'est pas encore connecté

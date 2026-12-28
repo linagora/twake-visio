@@ -3,6 +3,7 @@ import React from 'react';
 import { PaperProvider } from 'react-native-paper';
 
 import * as guest from 'src/auth/guest';
+import * as login from 'src/auth/login';
 import { tokens } from 'src/ui/tokens';
 import { WelcomeScreen } from './welcome';
 
@@ -13,8 +14,11 @@ import { WelcomeScreen } from './welcome';
 // `home.spec.tsx`.
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+const mockDismissTo = jest.fn();
+let mockCurrentRoute = 'welcome';
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+  useNavigationContainerRef: () => ({ getCurrentRoute: () => ({ name: mockCurrentRoute }) }),
+  useRouter: () => ({ dismissTo: mockDismissTo, push: mockPush, replace: mockReplace }),
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -47,6 +51,8 @@ beforeEach(() => {
   jest.restoreAllMocks();
   mockPush.mockClear();
   mockReplace.mockClear();
+  mockDismissTo.mockClear();
+  mockCurrentRoute = 'welcome';
   // Le double vit à côté de `node_modules` et échappe à `restoreAllMocks` :
   // sans cette remise à zéro, l'hôte collé par un test fuirait vers le suivant.
   clipboard.getStringAsync.mockReset().mockResolvedValue('');
@@ -115,6 +121,116 @@ describe('WelcomeScreen', () => {
     expect(screen.getByTestId('sign-in-btn-text')).toHaveStyle({
       color: tokens.color.brandStrong,
     });
+  });
+});
+
+// L'échec était ignoré : la personne appuyait sur « Se connecter » et rien ne
+// lui disait que la connexion n'avait pas abouti.
+describe('la connexion avec un compte', () => {
+  const ACCOUNT: login.LoginResult = {
+    ok: true,
+    value: {
+      id: 'https://sso.linagora.com|u-1',
+      instance: {
+        serverUrl: 'https://meet.linagora.com',
+        issuer: 'https://sso.linagora.com',
+        clientId: 'twake-visio',
+        livekitUrl: 'wss://livekit.linagora.com',
+        features: { recording: true, subtitle: true, telephony: false, calendar: false },
+      },
+      email: 'ada@example.org',
+      displayName: 'Ada',
+    },
+  };
+  let connect: jest.SpyInstance<Promise<login.LoginResult>, [string, (string | undefined)?]>;
+
+  beforeEach(() => {
+    connect = jest.spyOn(login, 'signIn');
+  });
+
+  it("affiche l'échec, et rien avant lui", async () => {
+    connect.mockResolvedValue({ ok: false, error: 'profile-unavailable' });
+    await renderWelcome();
+    expect(screen.queryByTestId('sign-in-error')).toBe(null);
+
+    await fireEvent.press(screen.getByTestId('sign-in-btn'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('sign-in-error')).toHaveTextContent('server.signInFailed'),
+    );
+  });
+
+  // « La connexion n'a pas abouti » ferait chercher du côté du compte, alors
+  // que c'est le réseau ou le serveur.
+  it('nomme un serveur injoignable', async () => {
+    connect.mockResolvedValue({ ok: false, error: 'unreachable' });
+    await renderWelcome();
+
+    await fireEvent.press(screen.getByTestId('sign-in-btn'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('sign-in-error')).toHaveTextContent('server.unreachable'),
+    );
+  });
+
+  // Le second essai reste EN COURS : l'erreur doit avoir disparu avant que son
+  // résultat ne soit connu.
+  it("efface l'échec précédent dès le nouvel essai", async () => {
+    connect.mockResolvedValueOnce({ ok: false, error: 'token-exchange-failed' });
+    await renderWelcome();
+    await fireEvent.press(screen.getByTestId('sign-in-btn'));
+    await waitFor(() => expect(screen.getByTestId('sign-in-error')).toBeOnTheScreen());
+
+    let finish: (result: login.LoginResult) => void = () => undefined;
+    connect.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    // Pas d'`await` ici : `fireEvent` attend la fin du gestionnaire, donc celle
+    // de l'essai.
+    const pressed = fireEvent.press(screen.getByTestId('sign-in-btn'));
+
+    await waitFor(() => expect(screen.queryByTestId('sign-in-error')).toBe(null));
+    finish({ ok: false, error: 'cancelled' });
+    await pressed;
+  });
+
+  // `/callback` recouvre l'accueil sur Android : sans ce retour, l'erreur
+  // s'affiche sur un écran que personne ne voit.
+  it("revient à l'accueil quand « Connexion en cours… » le recouvre", async () => {
+    mockCurrentRoute = 'callback';
+    connect.mockResolvedValue({ ok: false, error: 'profile-unavailable' });
+    await renderWelcome();
+
+    await fireEvent.press(screen.getByTestId('sign-in-btn'));
+
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/welcome'));
+  });
+
+  // La personne quitte le navigateur en ouvrant un lien de réunion : `signIn`
+  // rend `cancelled`, et revenir à l'accueil fermerait la réunion.
+  it("ne ferme pas l'écran ouvert entre-temps", async () => {
+    mockCurrentRoute = 'room/[slug]/prejoin';
+    connect.mockResolvedValue({ ok: false, error: 'cancelled' });
+    await renderWelcome();
+
+    await fireEvent.press(screen.getByTestId('sign-in-btn'));
+
+    await waitFor(() => expect(screen.getByTestId('sign-in-error')).toBeOnTheScreen());
+    expect(mockDismissTo).not.toHaveBeenCalled();
+  });
+
+  it("mène à l'accueil connecté quand elle aboutit", async () => {
+    mockCurrentRoute = 'callback';
+    connect.mockResolvedValue(ACCOUNT);
+    await renderWelcome();
+
+    await fireEvent.press(screen.getByTestId('sign-in-btn'));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    expect(mockDismissTo).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('sign-in-error')).toBe(null);
   });
 });
 
