@@ -24,6 +24,51 @@ type RawTokenResponse = {
   expires_in?: number;
 };
 
+// `offline_access` donne au jeton de rafraîchissement une vie INDÉPENDANTE
+// de la session du portail. Sans lui, mesuré le 2026-08-03 : la session OIDC
+// disparaît du magasin du SSO, le jeton meurt avec elle, et l'application
+// redemande un mot de passe — ce qu'aucun téléphone ne devrait exiger chaque
+// jour. Avec, la session hors ligne vit 30 jours sur cette instance
+// (`oidcServiceOfflineSessionExpiration`).
+//
+// Le serveur doit l'autoriser de son côté : LemonLDAP ignore la demande sans
+// `oidcRPMetaDataOptionsAllowOffline` sur le client, et sans consentement
+// contourné ou demandé. Une instance qui ne l'autorise pas se contente
+// d'ignorer la portée — la connexion réussit quand même, simplement sans
+// jeton hors ligne.
+const BASE_SCOPE = 'openid email profile offline_access';
+
+// L'instance Twake de la personne, où Meet dépose enregistrements et
+// transcriptions. Le SSO ne la donne qu'à qui demande cette portée.
+const WORKPLACE_SCOPE = 'workplaceFqdn';
+
+// Bien plus court que `REQUEST_TIMEOUT_MS` : ce document n'apporte qu'une portée
+// facultative, et la personne attend la page de connexion.
+const DISCOVERY_TIMEOUT_MS = 3_000;
+
+/**
+ * Les portées à demander à ce fournisseur.
+ *
+ * `workplaceFqdn` ne part que s'il l'annonce : un fournisseur a le droit de
+ * refuser toute la demande pour une portée inconnue (`invalid_scope`). Document
+ * injoignable ou illisible, on s'en passe et la connexion continue.
+ */
+export async function fetchAuthorizeScope(issuer: string): Promise<string> {
+  try {
+    const response = await fetch(`${issuer}/.well-known/openid-configuration`, {
+      signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+    });
+    const { scopes_supported: supported } = (await response.json()) as {
+      scopes_supported?: unknown;
+    };
+    return Array.isArray(supported) && supported.includes(WORKPLACE_SCOPE)
+      ? `${BASE_SCOPE} ${WORKPLACE_SCOPE}`
+      : BASE_SCOPE;
+  } catch {
+    return BASE_SCOPE;
+  }
+}
+
 // `nonce` n'est pas décoratif et n'est pas optionnel en pratique. OpenID Connect
 // le fait porter par l'`id_token`, et un fournisseur a le droit d'exiger qu'on
 // l'envoie : mesuré sur LemonLDAP::NG, où son absence fait échouer l'émission du
@@ -48,25 +93,14 @@ export function buildAuthorizeUrl(
   pkce: PkcePair,
   state: string,
   nonce: string,
+  scope: string,
   loginHint?: string,
 ): string {
   const url = new URL(`${config.issuer}/oauth2/authorize`);
   url.searchParams.set('response_type', 'code');
   url.searchParams.set('client_id', config.clientId);
   url.searchParams.set('redirect_uri', OIDC_RETURN_URL);
-  // `offline_access` donne au jeton de rafraîchissement une vie INDÉPENDANTE
-  // de la session du portail. Sans lui, mesuré le 2026-08-03 : la session OIDC
-  // disparaît du magasin du SSO, le jeton meurt avec elle, et l'application
-  // redemande un mot de passe — ce qu'aucun téléphone ne devrait exiger chaque
-  // jour. Avec, la session hors ligne vit 30 jours sur cette instance
-  // (`oidcServiceOfflineSessionExpiration`).
-  //
-  // Le serveur doit l'autoriser de son côté : LemonLDAP ignore la demande sans
-  // `oidcRPMetaDataOptionsAllowOffline` sur le client, et sans consentement
-  // contourné ou demandé. Une instance qui ne l'autorise pas se contente
-  // d'ignorer la portée — la connexion réussit quand même, simplement sans
-  // jeton hors ligne.
-  url.searchParams.set('scope', 'openid email profile offline_access');
+  url.searchParams.set('scope', scope);
   url.searchParams.set('code_challenge', pkce.challenge);
   url.searchParams.set('code_challenge_method', pkce.method);
   url.searchParams.set('state', state);

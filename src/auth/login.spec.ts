@@ -25,6 +25,7 @@ beforeEach(() => {
   jest.restoreAllMocks();
   jest.spyOn(discovery, 'fetchInstanceConfig').mockResolvedValue({ ok: true, value: CONFIG });
   jest.spyOn(storage, 'saveTokens').mockResolvedValue();
+  jest.spyOn(oidc, 'fetchAuthorizeScope').mockResolvedValue('openid workplaceFqdn');
 });
 
 describe('signIn', () => {
@@ -81,6 +82,18 @@ describe('signIn', () => {
     const params = new URL(authorizeUrl).searchParams;
     expect(params.get('nonce')).toMatch(/^[0-9a-f]{32}$/);
     expect(params.get('nonce')).not.toBe(params.get('state'));
+  });
+
+  it('demande les portées que le fournisseur de cette instance accepte', async () => {
+    const open = jest
+      .spyOn(webBrowser, 'openAuthSessionAsync')
+      .mockResolvedValue({ type: 'cancel' } as never);
+
+    await signIn('https://meet.linagora.com');
+
+    expect(oidc.fetchAuthorizeScope).toHaveBeenCalledWith('https://sso.linagora.com');
+    const authorizeUrl = new URL(String(open.mock.calls[0]?.[0]));
+    expect(authorizeUrl.searchParams.get('scope')).toBe('openid workplaceFqdn');
   });
 
   it('rejette une réponse dont le state ne correspond pas', async () => {
