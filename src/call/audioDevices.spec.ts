@@ -181,19 +181,26 @@ describe('preferredAudioDevice', () => {
     const devices = readAudioDevices([
       { id: 1, type: TYPE_BUILTIN_EARPIECE, name: 'Pixel 10 Pro Fold' },
       { id: 2, type: TYPE_WIRED_HEADSET, name: 'Casque' },
+      { id: 3, type: TYPE_BUILTIN_SPEAKER, name: 'Pixel 10 Pro Fold' },
     ]);
 
     expect(preferredAudioDevice(devices)?.id).toBe(2);
   });
 
-  it("rend null quand aucun casque n'est disponible", () => {
-    // Et surtout PAS le haut-parleur. Choisir entre écouteur et haut-parleur
-    // n'est pas la question posée : sans casque, on laisse le système décider,
-    // ce qu'il fait déjà. Poser une route ici serait un changement de
-    // comportement que personne n'a demandé.
+  it("rend le haut-parleur quand aucun casque n'est disponible", () => {
+    // Laissé seul, Android choisit l'écouteur, comme au téléphone : mesuré sur
+    // Pixel 10 Pro Fold. Une réunion se tient à distance de l'écran.
     const devices = readAudioDevices([
       { id: 1, type: TYPE_BUILTIN_EARPIECE, name: 'Pixel 10 Pro Fold' },
       { id: 2, type: TYPE_BUILTIN_SPEAKER, name: 'Pixel 10 Pro Fold' },
+    ]);
+
+    expect(preferredAudioDevice(devices)?.id).toBe(2);
+  });
+
+  it("ne choisit jamais l'écouteur d'office", () => {
+    const devices = readAudioDevices([
+      { id: 1, type: TYPE_BUILTIN_EARPIECE, name: 'Pixel 10 Pro Fold' },
     ]);
 
     expect(preferredAudioDevice(devices)).toBeNull();

@@ -56,13 +56,7 @@ export async function startAudioRoute(): Promise<void> {
 
 // Rend `true` seulement si une route a été posée MAINTENANT et acceptée.
 // `false` couvre quatre cas que l'appelant n'a pas à distinguer : pas de module
-// natif, pas de casque à préférer, la route déjà en place, et un refus du
-// système.
-//
-// Ne touche RIEN quand il n'y a pas de casque : arbitrer entre écouteur et
-// haut-parleur n'est pas la question, et `setCommunicationDevice()` est un choix
-// manuel du point de vue d'Android — une fois posé, il ne se défait qu'en le
-// vidant.
+// natif, rien à préférer, la route déjà en place, et un refus du système.
 export async function routeToPreferredDevice(): Promise<boolean> {
   const preferred = preferredAudioDevice(await listAudioDevices());
   if (preferred === null) return false;
