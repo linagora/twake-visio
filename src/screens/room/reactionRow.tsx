@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, TouchableRipple } from 'react-native-paper';
 
 import { reactionGlyph, REACTION_KEYS, type ReactionKey } from 'src/call/reactions';
+import type { TextKey } from 'src/i18n/keys';
 import { useBackPress } from 'src/navigation/useBackPress';
 import { BAR_RIPPLE_COLOR, BAR_SURFACE_COLOR } from 'src/screens/room/controlBar';
 import { tokens } from 'src/ui/tokens';
@@ -13,7 +14,7 @@ import { tokens } from 'src/ui/tokens';
 // d'écran. La table est recopiée plutôt qu'importée parce qu'elle est un choix
 // de PRÉSENTATION, et que les deux surfaces peuvent diverger — la feuille
 // affiche un titre de section, cette rangée n'en a pas.
-const REACTION_LABEL_KEYS: Readonly<Record<ReactionKey, string>> = {
+const REACTION_LABEL_KEYS: Readonly<Record<ReactionKey, TextKey>> = {
   'thumbs-up': 'reaction.thumbsUp',
   'thumbs-down': 'reaction.thumbsDown',
   'clapping-hands': 'reaction.clap',

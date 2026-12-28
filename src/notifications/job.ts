@@ -3,6 +3,7 @@ import i18next from 'i18next';
 import { getActiveAccount } from 'src/auth/accounts';
 import { clockLabel } from 'src/calendar/format';
 import { loadUpcoming } from 'src/calendar/load';
+import { initI18n } from 'src/i18n';
 import { agendaHosts } from 'src/navigation/deepLinks';
 import { planReminders, type Reminder } from 'src/notifications/reminders';
 import { cancelReminders, syncReminders } from 'src/notifications/schedule';
@@ -64,6 +65,10 @@ export async function runReminderSync(): Promise<SyncResult> {
     outcome.now,
     agendaHosts(account.instance.serverUrl),
   );
+  // La tâche de fond tourne sans la coque, qui charge d'ordinaire les
+  // traductions : sans cette ligne, `i18next.t()` rend `undefined` et le rappel
+  // part sans texte.
+  await initI18n();
   await syncReminders(plan, corps);
   return { kind: 'scheduled', count: plan.length };
 }

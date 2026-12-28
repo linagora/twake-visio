@@ -9,6 +9,7 @@ import { createRoom, grantRoomAccess } from 'src/api/rooms';
 import type { ApiError } from 'src/api/types';
 import { searchUsers, type Me } from 'src/api/users';
 import { getActiveAccount } from 'src/auth/accounts';
+import type { TextKey } from 'src/i18n/keys';
 import { rememberRoomTitle } from 'src/rooms/titles';
 import { readPreferences } from 'src/settings/preferences';
 import type { AccessLevel } from 'src/call/types';
@@ -75,7 +76,7 @@ const styles = StyleSheet.create({
 // Le nom COURT du niveau, ajouté au Lot 1 pour l'écran Réglages. Les libellés
 // de `ACCESS_COPY` disent la conséquence — « Seules les personnes authentifiées
 // entrent directement » — et deviennent donc la description, pas le titre.
-const ACCESS_NAME: Readonly<Record<AccessLevel, string>> = {
+const ACCESS_NAME: Readonly<Record<AccessLevel, TextKey>> = {
   public: 'settings.options.accessPublic',
   trusted: 'settings.options.accessTrusted',
   restricted: 'settings.options.accessRestricted',
@@ -85,7 +86,7 @@ const ACCESS_LEVELS = ['public', 'trusted', 'restricted'] as const;
 
 // Chaque niveau est énoncé par sa conséquence, jamais par son seul nom : « trusted »
 // ne dit pas à l'organisateur que ses invités externes resteront à la porte.
-const ACCESS_COPY: Readonly<Record<AccessLevel, string>> = {
+const ACCESS_COPY: Readonly<Record<AccessLevel, TextKey>> = {
   public: 'room.accessPublic',
   trusted: 'room.accessTrusted',
   restricted: 'room.accessRestricted',
@@ -237,7 +238,7 @@ export function CreateRoomScreen(): React.ReactElement {
         </View>
 
         <View style={styles.group}>
-          <SectionLabel label={t('settings.rows.defaultAccess')} testID="create-access-label" />
+          <SectionLabel label={t('room.access')} testID="create-access-label" />
           {/* `Pressable` plutôt qu'un `RadioButton.Item`, mais avec sa SÉMANTIQUE :
             `accessibilityRole="radio"` et `accessibilityState.checked`. C'est ce
             que `toBeChecked()` observe, et c'est aussi ce qu'un lecteur d'écran

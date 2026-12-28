@@ -210,6 +210,15 @@ describe('CallControlBar', () => {
       expect(screen.queryByTestId('reaction-row-thumbs-up')).toBe(null);
     });
 
+    it('porte un libellé que les lecteurs d’écran savent dire', async () => {
+      await render(bar());
+
+      expect(screen.getByTestId('reactions-toggle')).toHaveProp(
+        'accessibilityLabel',
+        'call.reactions',
+      );
+    });
+
     it("s'ouvre sur un appui", async () => {
       await render(bar());
 

@@ -6,7 +6,11 @@ import { tokens } from 'src/ui/tokens';
 import { filterVisits, formatVisitDuration, HistoriqueScreen } from './historique';
 
 jest.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'fr' } }),
+  useTranslation: () => ({
+    t: (key: string, params?: object) =>
+      params === undefined ? key : `${key} ${JSON.stringify(params)}`,
+    i18n: { language: 'fr' },
+  }),
 }));
 
 // Même préambule que les sept autres specs d'écran, et pour une raison
@@ -95,26 +99,41 @@ describe('formatVisitDuration', () => {
   });
 
   it('rend les minutes entières', () => {
-    expect(formatVisitDuration(visit('a', 'A', 0, 42 * 60_000))).toBe('42 min');
+    expect(formatVisitDuration(visit('a', 'A', 0, 42 * 60_000))).toEqual({
+      key: 'history.minutes',
+      params: { minutes: 42 },
+    });
   });
 
   // Jamais zéro : une réunion de quarante secondes a bien eu lieu, et « 0 min »
   // se lit comme une erreur d'affichage.
   it('arrondit une visite très courte à une minute', () => {
-    expect(formatVisitDuration(visit('a', 'A', 0, 40_000))).toBe('1 min');
+    expect(formatVisitDuration(visit('a', 'A', 0, 40_000))).toEqual({
+      key: 'history.minutes',
+      params: { minutes: 1 },
+    });
   });
 
   it('rend une visite instantanée comme une minute, pas zéro', () => {
-    expect(formatVisitDuration(visit('a', 'A', 0, 0))).toBe('1 min');
+    expect(formatVisitDuration(visit('a', 'A', 0, 0))).toEqual({
+      key: 'history.minutes',
+      params: { minutes: 1 },
+    });
   });
 
   // Au-delà de l'heure : « 1 h 05 » se compte mieux que « 65 min ».
   it('passe aux heures au-delà de soixante minutes', () => {
-    expect(formatVisitDuration(visit('a', 'A', 0, 65 * 60_000))).toBe('1 h 05');
+    expect(formatVisitDuration(visit('a', 'A', 0, 65 * 60_000))).toEqual({
+      key: 'history.hoursMinutes',
+      params: { hours: 1, minutes: '05' },
+    });
   });
 
   it('omet les minutes sur une heure ronde', () => {
-    expect(formatVisitDuration(visit('a', 'A', 0, 120 * 60_000))).toBe('2 h');
+    expect(formatVisitDuration(visit('a', 'A', 0, 120 * 60_000))).toEqual({
+      key: 'history.hours',
+      params: { hours: 2 },
+    });
   });
 });
 
@@ -155,14 +174,16 @@ describe('HistoriqueScreen', () => {
     journal.listVisits.mockReturnValue([visit('a', 'Close', JOINED_AT, JOINED_AT + 42 * 60_000)]);
     await render(<HistoriqueScreen />);
 
-    expect(screen.getByTestId('visit-meta-a')).toHaveTextContent(/42 min/);
+    expect(screen.getByTestId('visit-meta-a')).toHaveTextContent(
+      /history\.minutes \{"minutes":42\}/,
+    );
   });
 
   it('n’affiche aucune durée pour une visite ouverte', async () => {
     journal.listVisits.mockReturnValue([visit('a', 'Ouverte', JOINED_AT)]);
     await render(<HistoriqueScreen />);
 
-    expect(screen.getByTestId('visit-meta-a')).not.toHaveTextContent(/min/);
+    expect(screen.getByTestId('visit-meta-a')).not.toHaveTextContent(/history\./);
   });
 
   it('rend une ligne par visite', async () => {

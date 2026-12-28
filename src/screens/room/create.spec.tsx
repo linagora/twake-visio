@@ -38,6 +38,7 @@ describe('CreateRoomScreen', () => {
     await render(<CreateRoomScreen />);
 
     expect(screen.getByTestId('access-public')).toBeTruthy();
+    expect(screen.getByTestId('create-access-label')).toHaveTextContent('room.access');
     expect(screen.getByText('room.accessPublic')).toBeTruthy();
     expect(screen.getByTestId('access-public')).toBeChecked();
     expect(screen.getByTestId('access-restricted')).not.toBeChecked();

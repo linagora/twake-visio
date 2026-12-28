@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { UpcomingCause } from 'src/calendar/useUpcoming';
+import type { TextKey } from 'src/i18n/keys';
 import { tokens } from 'src/ui/tokens';
 
 type Props = {
@@ -17,7 +18,7 @@ type Props = {
 // Écrit comme une TABLE plutôt qu'en cascade de `if` : trois causes, trois
 // lignes, et une quatrième cause ajoutée au type ne compilera pas tant qu'elle
 // n'aura pas sa ligne ici.
-const COPY: Readonly<Record<UpcomingCause, { readonly key: string; readonly action: boolean }>> = {
+const COPY: Readonly<Record<UpcomingCause, { readonly key: TextKey; readonly action: boolean }>> = {
   'signed-out': { action: true, key: 'home.agendaSignedOut' },
   unreachable: { action: false, key: 'home.agendaUnreachable' },
   unsupported: { action: false, key: 'home.agendaUnsupported' },
