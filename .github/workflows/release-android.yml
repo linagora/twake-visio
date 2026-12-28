@@ -89,6 +89,14 @@ jobs:
       - name: Générer le projet Android
         run: npx expo prebuild --platform android --no-install
 
+      # Le gabarit d'Expo donne 2 Go à Gradle, que la v0.10.1 a épuisés au bout de
+      # 28 minutes. `android/` étant régénéré, le réglage va dans le dossier
+      # personnel, qui l'emporte sur celui du projet.
+      - name: Mémoire de Gradle
+        run: |
+          mkdir -p ~/.gradle
+          echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g' >> ~/.gradle/gradle.properties
+
       - name: Décoder le keystore de release
         run: echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > android/app/release.keystore
 
