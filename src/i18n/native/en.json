@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Twake Visio uses the camera so that the other participants can see you.",
+    "NSMicrophoneUsageDescription": "Twake Visio uses the microphone so that the other participants can hear you."
+  }
+}

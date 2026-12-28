@@ -6,9 +6,29 @@
     "version": "0.10.1",
     "icon": "./assets/icon.png",
     "orientation": "default",
+    "locales": {
+      "en": "./src/i18n/native/en.json",
+      "fr": "./src/i18n/native/fr.json",
+      "es": "./src/i18n/native/es.json",
+      "it": "./src/i18n/native/it.json",
+      "de": "./src/i18n/native/de.json",
+      "vi": "./src/i18n/native/vi.json",
+      "ru": "./src/i18n/native/ru.json"
+    },
     "plugins": [
       "expo-router",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": ["en", "fr", "es", "it", "de", "vi", "ru"]
+        }
+      ],
       "@livekit/react-native-expo-plugin",
       [
         "expo-build-properties",
@@ -77,8 +97,8 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSCameraUsageDescription": "Twake Visio utilise la caméra pour la visioconférence.",
-        "NSMicrophoneUsageDescription": "Twake Visio utilise le micro pour la visioconférence.",
+        "NSCameraUsageDescription": "Twake Visio uses the camera so that the other participants can see you.",
+        "NSMicrophoneUsageDescription": "Twake Visio uses the microphone so that the other participants can hear you.",
         "UIBackgroundModes": ["audio"]
       }
     }

@@ -411,6 +411,11 @@ application qui rend ailleurs en a un, vide.
 Seven locales (`en fr es it de vi ru`), all filled before merge. No hardcoded
 user-facing string. `src/i18n/index.spec.ts` fails if a key is missing anywhere.
 
+Les textes que le **système** affiche, comme les demandes d'accès à la caméra et au
+micro de l'iPhone, vivent dans `src/i18n/native`, un fichier par langue. `app.json`
+déclare les sept langues aux deux systèmes, et `src/i18n/native.spec.ts` échoue si une
+langue ou un texte y manque.
+
 ## Ce qui est versionné, et ce qui ne l'est pas
 
 `docs/superpowers/` **est versionné** : les spécifications et les plans d'implémentation
