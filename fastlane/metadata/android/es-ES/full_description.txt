@@ -1,0 +1,33 @@
+Twake Visio pone todas tus reuniones en tu bolsillo. Únete a una videoconferencia con un simple enlace, crea la tuya en unos segundos y encuentra tus próximas citas, estés donde estés.
+
+ÚNETE Y ENCUENTRA TUS REUNIONES
+• Únete a una reunión con su enlace o su código, incluso sin cuenta
+• Encuentra tus próximas videoconferencias, tomadas de tu calendario de Twake
+• Activa un aviso y únete a la reunión con un toque desde la notificación
+• Accede rápidamente a tus reuniones recientes
+
+TRABAJA EN EQUIPO
+• Ve a los participantes en cuadrícula o fija a una persona para verla en grande
+• Mira la pantalla que comparte un participante
+• Escribe en el chat, reacciona o levanta la mano sin interrumpir
+
+CREA Y DIRIGE
+• Crea una reunión y comparte su enlace con un toque
+• Elige quién puede entrar: cualquiera que tenga el enlace, las personas que han iniciado sesión o solo tus invitados
+• Admite a quienes piden entrar, silencia a un participante, expúlsalo o hazlo administrador
+
+LISTO ANTES DE ENTRAR
+• Comprueba tu imagen antes de que te vean los demás
+• Desenfoca tu fondo o sustitúyelo por una imagen
+• Entra con o sin cámara y micrófono, y elige tu salida de audio
+
+INTEGRADO EN ANDROID
+• Sigue en la reunión mientras usas otra aplicación y vuelve a ella desde la notificación
+• Pasa del auricular al altavoz o a tus auriculares Bluetooth: el sonido sigue al dispositivo que conectas
+
+TUS DATOS SIGUEN SIENDO TUYOS
+Twake Visio está desarrollado por LINAGORA, editor francés de software libre. La aplicación es de código abierto y se conecta a tu espacio Twake o al servidor de tu organización, con una conexión segura mediante inicio de sesión único (SSO). El desenfoque y las imágenes de fondo se aplican en tu teléfono.
+
+Disponible en francés, inglés, alemán, español, italiano, ruso y vietnamita.
+
+Necesitas una cuenta de Twake para crear una reunión: inicia sesión con la dirección de correo de tu organización. Para unirte a una reunión, basta con su enlace o su código.

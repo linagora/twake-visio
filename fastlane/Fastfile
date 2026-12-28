@@ -22,6 +22,36 @@ XCODE_PROJECT = "TwakeVisio.xcodeproj"
 XCODE_WORKSPACE = "TwakeVisio.xcworkspace"
 XCODE_SCHEME = "TwakeVisio"
 
+# Les limites des deux magasins, en caractères.
+LISTING_LIMITS = {
+  "title" => 30,
+  "short_description" => 80,
+  "full_description" => 4000,
+  "name" => 30,
+  "subtitle" => 30,
+  "promotional_text" => 170,
+  "keywords" => 100,
+  "description" => 4000
+}
+
+# Refuse d'envoyer une fiche dont un texte est vide, inachevé ou trop long.
+def assert_listing_ready(platform)
+  directory = File.expand_path("metadata/#{platform}", __dir__)
+  files = Dir.glob("#{directory}/**/*.txt")
+  UI.user_error!("Aucune fiche sous #{directory}") if files.empty?
+
+  problems = files.sort.filter_map do |file|
+    text = File.read(file, encoding: "UTF-8").strip
+    limit = LISTING_LIMITS[File.basename(file, ".txt")]
+    next "#{file} : vide" if text.empty?
+    next "#{file} : contient TODO" if text.include?("TODO")
+    next "#{file} : #{text.length} caractères, #{limit} au plus" if limit && text.length > limit
+  end
+  return if problems.empty?
+
+  UI.user_error!("Fiche incomplète :\n#{problems.join("\n")}")
+end
+
 platform :android do
   desc "APK signé, distribué par Firebase App Distribution"
   lane :distribute do
@@ -75,6 +105,36 @@ platform :android do
       # lane devient vraie quoi qu'il traîne sur le disque, y compris pour qui
       # l'exécute à la main après un `distribute`.
       skip_upload_apk: true,
+      # La fiche a sa propre lane. Sans ces trois lignes, `supply` trouve seul
+      # `fastlane/metadata/android` et la publie avec chaque version.
+      skip_upload_metadata: true,
+      skip_upload_images: true,
+      skip_upload_screenshots: true,
+      json_key: ENV["SUPPLY_JSON_KEY_PATH"],
+      package_name: APP_IDENTIFIER
+    )
+  end
+
+  desc "Fiche Google Play (textes et images), sans binaire"
+  lane :publish_listing do
+    assert_listing_ready("android")
+
+    # `supply` n'envoie une fiche que rattachée à une version déjà déposée : sans
+    # `version_code`, il ne fait rien et annonce quand même un succès.
+    version_codes = google_play_track_version_codes(
+      track: "internal",
+      json_key: ENV["SUPPLY_JSON_KEY_PATH"],
+      package_name: APP_IDENTIFIER
+    )
+    UI.user_error!("Aucune version sur la piste interne de Google Play") if version_codes.empty?
+
+    supply(
+      metadata_path: "./fastlane/metadata/android",
+      track: "internal",
+      version_code: version_codes.max,
+      skip_upload_aab: true,
+      skip_upload_apk: true,
+      skip_upload_changelogs: true,
       json_key: ENV["SUPPLY_JSON_KEY_PATH"],
       package_name: APP_IDENTIFIER
     )
@@ -190,6 +250,34 @@ platform :ios do
       api_key: api_key,
       ipa: "ios/build/TwakeVisio.ipa",
       skip_waiting_for_build_processing: true
+    )
+  end
+
+  desc "Fiche App Store (textes, captures, classification), sans binaire"
+  lane :publish_listing do
+    assert_listing_ready("ios")
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_ISSUER_ID"],
+      key_content: ENV["APP_STORE_CONNECT_API_KEY_CONTENT"],
+      is_key_content_base64: true
+    )
+
+    deliver(
+      api_key: api_key,
+      app_identifier: APP_IDENTIFIER,
+      # Rien ne part à la validation d'Apple d'ici : la soumission se fait dans
+      # App Store Connect.
+      submit_for_review: false,
+      force: true,
+      skip_binary_upload: true,
+      metadata_path: "./fastlane/metadata/ios",
+      screenshots_path: "./fastlane/screenshots",
+      skip_screenshots: Dir.glob(File.expand_path("screenshots/*/*.png", __dir__)).empty?,
+      overwrite_screenshots: true,
+      app_rating_config_path: "./fastlane/age_rating.json",
+      precheck_include_in_app_purchases: false
     )
   end
 end

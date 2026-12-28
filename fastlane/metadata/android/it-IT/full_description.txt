@@ -1,0 +1,33 @@
+Twake Visio ti mette tutte le tue riunioni in tasca. Partecipa a una videoconferenza con un semplice link, crea la tua in pochi secondi e ritrova i tuoi prossimi appuntamenti, ovunque tu sia.
+
+PARTECIPA E RITROVA LE TUE RIUNIONI
+• Partecipa a una riunione con il suo link o il suo codice, anche senza account
+• Ritrova le tue prossime videoconferenze, prese dal tuo calendario Twake
+• Attiva un promemoria e partecipa alla riunione con un tocco dalla notifica
+• Accedi rapidamente alle tue riunioni recenti
+
+LAVORA INSIEME
+• Guarda i partecipanti in griglia, oppure fissa una persona per vederla in grande
+• Visualizza lo schermo condiviso da un partecipante
+• Scrivi in chat, reagisci o alza la mano senza interrompere
+
+CREA E CONDUCI
+• Crea una riunione e condividi il suo link con un tocco
+• Scegli chi può entrare: chiunque abbia il link, chi ha effettuato l'accesso o solo i tuoi invitati
+• Ammetti chi chiede di entrare, disattiva il microfono di un partecipante, rimuovilo o rendilo amministratore
+
+PRONTO PRIMA DI ENTRARE
+• Controlla la tua immagine prima che gli altri ti vedano
+• Sfoca lo sfondo o sostituiscilo con un'immagine
+• Entra con o senza fotocamera e microfono, e scegli l'uscita audio
+
+INTEGRATO IN ANDROID
+• Continua la riunione mentre usi un'altra applicazione, e torna alla riunione dalla notifica
+• Passa dal ricevitore all'altoparlante o alle tue cuffie Bluetooth: l'audio segue il dispositivo che colleghi
+
+I TUOI DATI RESTANO TUOI
+Twake Visio è sviluppato da LINAGORA, editore francese di software libero. L'applicazione è open source e si connette al tuo spazio Twake o al server della tua organizzazione, con un accesso sicuro tramite autenticazione unica (SSO). La sfocatura e le immagini di sfondo vengono applicate sul tuo telefono.
+
+Disponibile in francese, inglese, tedesco, spagnolo, italiano, russo e vietnamita.
+
+Per creare una riunione serve un account Twake: accedi con l'indirizzo e-mail della tua organizzazione. Per partecipare a una riunione basta il suo link o il suo codice.

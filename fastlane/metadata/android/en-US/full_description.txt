@@ -1,0 +1,33 @@
+Twake Visio puts all your meetings in your pocket. Join a video meeting with a simple link, create your own in seconds, and find your next ones, wherever you are.
+
+JOIN AND FIND YOUR MEETINGS
+• Join a meeting with its link or its code, even without an account
+• Find your next video meetings, taken from your Twake calendar
+• Turn on a reminder and join the meeting with a single tap from the notification
+• Quickly access your recent meetings
+
+WORK TOGETHER
+• See participants in a grid, or pin someone to see them larger
+• View the screen shared by a participant
+• Write in the chat, react, or raise your hand without interrupting
+
+CREATE AND HOST
+• Create a meeting and share its link with a single tap
+• Choose who can come in: anyone with the link, signed-in people, or only the people you invite
+• Admit people who ask to join, mute a participant, remove them, or make them an administrator
+
+READY BEFORE YOU JOIN
+• Check your picture before others see you
+• Blur your background or replace it with an image
+• Join with or without camera and microphone, and choose your audio output
+
+INTEGRATED WITH ANDROID
+• Keep the meeting going while you use another app, and come back to it from the notification
+• Switch from the earpiece to the speaker or to your Bluetooth headset: the sound follows the device you connect
+
+YOUR DATA REMAINS YOURS
+Twake Visio is developed by LINAGORA, a French open-source software publisher. The app is open source and connects to your Twake space or your organization's server with a secure single sign-on (SSO) connection. Background blur and images are applied on your phone.
+
+Available in French, English, German, Spanish, Italian, Russian, and Vietnamese.
+
+A Twake account is required to create a meeting: log in with your organization's email address. To join a meeting, its link or its code is all you need.

@@ -1,0 +1,33 @@
+Mit Twake Visio haben Sie alle Ihre Besprechungen immer dabei. Treten Sie einer Videokonferenz mit einem einfachen Link bei, erstellen Sie in wenigen Sekunden Ihre eigene und finden Sie Ihre nächsten Termine, wo immer Sie sind.
+
+BEITRETEN UND WIEDERFINDEN
+• Treten Sie einer Besprechung mit ihrem Link oder ihrem Code bei, auch ohne Konto
+• Finden Sie Ihre nächsten Videokonferenzen aus Ihrem Twake-Kalender
+• Aktivieren Sie eine Erinnerung und treten Sie mit einem Tipp direkt aus der Benachrichtigung bei
+• Greifen Sie schnell auf Ihre letzten Besprechungen zu
+
+GEMEINSAM ARBEITEN
+• Sehen Sie die Teilnehmer in der Rasteransicht oder heften Sie eine Person an, um sie größer zu sehen
+• Sehen Sie den Bildschirm, den ein Teilnehmer teilt
+• Schreiben Sie im Chat, reagieren Sie oder heben Sie die Hand, ohne zu unterbrechen
+
+ERSTELLEN UND LEITEN
+• Erstellen Sie eine Besprechung und teilen Sie ihren Link mit einem Tipp
+• Legen Sie fest, wer eintreten darf: alle mit dem Link, angemeldete Personen oder nur Ihre Gäste
+• Lassen Sie wartende Personen ein, schalten Sie Teilnehmer stumm, entfernen Sie sie oder machen Sie sie zu Administratoren
+
+BEREIT, BEVOR SIE BEITRETEN
+• Prüfen Sie Ihr Bild, bevor die anderen Sie sehen
+• Zeichnen Sie Ihren Hintergrund weich oder ersetzen Sie ihn durch ein Bild
+• Treten Sie mit oder ohne Kamera und Mikrofon bei und wählen Sie Ihre Audioausgabe
+
+IN ANDROID INTEGRIERT
+• Führen Sie die Besprechung fort, während Sie eine andere App nutzen, und kehren Sie über die Benachrichtigung zurück
+• Wechseln Sie von der Hörmuschel zum Lautsprecher oder zu Ihrem Bluetooth-Headset: Der Ton folgt dem Gerät, das Sie verbinden
+
+IHRE DATEN BLEIBEN IHRE DATEN
+Twake Visio wird von LINAGORA entwickelt, einem französischen Anbieter freier Software. Die App ist Open Source und verbindet sich mit Ihrem Twake-Bereich oder mit dem Server Ihrer Organisation, mit sicherer Anmeldung per Single Sign-on (SSO). Weichzeichnung und Hintergrundbilder werden auf Ihrem Smartphone angewendet.
+
+Verfügbar auf Französisch, Englisch, Deutsch, Spanisch, Italienisch, Russisch und Vietnamesisch.
+
+Um eine Besprechung zu erstellen, benötigen Sie ein Twake-Konto: Melden Sie sich mit der E-Mail-Adresse Ihrer Organisation an. Um einer Besprechung beizutreten, genügt ihr Link oder ihr Code.

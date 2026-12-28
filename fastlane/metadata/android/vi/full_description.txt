@@ -1,0 +1,33 @@
+Twake Visio đưa mọi cuộc họp vào túi của bạn. Tham gia cuộc họp video chỉ với một liên kết, tạo cuộc họp của riêng bạn trong vài giây và xem các cuộc hẹn sắp tới, dù bạn ở đâu.
+
+THAM GIA VÀ TÌM LẠI CUỘC HỌP
+• Tham gia cuộc họp bằng liên kết hoặc mã, kể cả khi không có tài khoản
+• Xem các cuộc họp video sắp tới, lấy từ lịch Twake của bạn
+• Bật lời nhắc và tham gia cuộc họp chỉ với một chạm từ thông báo
+• Truy cập nhanh các cuộc họp gần đây
+
+LÀM VIỆC CÙNG NHAU
+• Xem những người tham gia dạng lưới, hoặc ghim một người để xem lớn hơn
+• Xem màn hình do một người tham gia chia sẻ
+• Viết trong phần trò chuyện, gửi biểu cảm hoặc giơ tay mà không ngắt lời
+
+TẠO VÀ ĐIỀU HÀNH
+• Tạo cuộc họp và chia sẻ liên kết chỉ với một chạm
+• Chọn ai có thể vào: bất kỳ ai có liên kết, người đã đăng nhập hoặc chỉ khách mời của bạn
+• Chấp nhận người xin vào, tắt tiếng một người tham gia, xóa họ khỏi cuộc họp hoặc đặt họ làm quản trị viên
+
+SẴN SÀNG TRƯỚC KHI VÀO
+• Kiểm tra hình ảnh của bạn trước khi người khác nhìn thấy
+• Làm mờ nền hoặc thay bằng một hình ảnh
+• Vào họp có hoặc không có camera và micro, và chọn đầu ra âm thanh
+
+TÍCH HỢP VỚI ANDROID
+• Tiếp tục cuộc họp trong khi dùng ứng dụng khác, và quay lại từ thông báo
+• Chuyển từ loa thoại sang loa ngoài hoặc tai nghe Bluetooth: âm thanh đi theo thiết bị bạn kết nối
+
+DỮ LIỆU CỦA BẠN VẪN LÀ CỦA BẠN
+Twake Visio do LINAGORA, nhà phát hành phần mềm tự do của Pháp, phát triển. Ứng dụng có mã nguồn mở và kết nối với không gian Twake của bạn hoặc máy chủ của tổ chức bạn, với đăng nhập một lần (SSO) an toàn. Hiệu ứng làm mờ và hình nền được áp dụng ngay trên điện thoại của bạn.
+
+Có tiếng Pháp, Anh, Đức, Tây Ban Nha, Ý, Nga và Việt.
+
+Cần có tài khoản Twake để tạo cuộc họp: đăng nhập bằng địa chỉ email của tổ chức bạn. Để tham gia cuộc họp, chỉ cần liên kết hoặc mã.

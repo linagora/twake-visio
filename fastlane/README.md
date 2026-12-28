@@ -23,6 +23,14 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 
 APK signé, distribué par Firebase App Distribution
 
+### android aab
+
+```sh
+[bundle exec] fastlane android aab
+```
+
+AAB signé, SANS envoi — pour le premier dépôt manuel sur Google Play
+
 ### android release
 
 ```sh
@@ -30,6 +38,14 @@ APK signé, distribué par Firebase App Distribution
 ```
 
 AAB signé, envoyé sur la piste interne de Google Play
+
+### android publish_listing
+
+```sh
+[bundle exec] fastlane android publish_listing
+```
+
+Fiche Google Play (textes et images), sans binaire
 
 ---
 
@@ -50,6 +66,14 @@ Crée les profils match manquants (mode écriture)
 ```
 
 IPA signé, envoyé sur TestFlight
+
+### ios publish_listing
+
+```sh
+[bundle exec] fastlane ios publish_listing
+```
+
+Fiche App Store (textes, captures, classification), sans binaire
 
 ---
 
