@@ -247,6 +247,41 @@ describe('readRoomView', () => {
     expect(view.remotes[0]?.handRaisedAt).toBeNull();
   });
 
+  // Les quatre valeurs que le jeton du serveur meet peut porter dans `room_role`,
+  // puis une inconnue et une absence.
+  it.each([
+    ['owner', 'owner'],
+    ['administrator', 'administrator'],
+    ['member', 'member'],
+    ['co-host', null],
+    [undefined, null],
+  ] as const)('lit le rôle %s posé par le serveur', (attribute, expected) => {
+    const attributes: Record<string, string> =
+      attribute === undefined ? {} : { room_role: attribute };
+    const { room } = fakeRoom(ME, [person('bob', { attributes })]);
+
+    expect(readRoomView(room).remotes[0]?.role).toBe(expected);
+  });
+
+  it.each([
+    ['true', true],
+    ['false', false],
+    [undefined, false],
+  ] as const)('lit la présence d’un compte dans is_authenticated=%s', (attribute, expected) => {
+    const attributes: Record<string, string> =
+      attribute === undefined ? {} : { is_authenticated: attribute };
+    const { room } = fakeRoom(ME, [person('bob', { attributes })]);
+
+    expect(readRoomView(room).remotes[0]?.hasAccount).toBe(expected);
+  });
+
+  it('lit un double sans attributs comme une personne sans rôle ni compte', () => {
+    const view = readRoomView(fakeRoom(ME, [person('bob')]).room);
+
+    expect(view.remotes[0]?.role).toBeNull();
+    expect(view.remotes[0]?.hasAccount).toBe(false);
+  });
+
   it('lit aussi la caméra du participant local', () => {
     const { room } = fakeRoom(
       person('me', { isLocal: true, publications: { [Track.Source.Camera]: camera() } }),

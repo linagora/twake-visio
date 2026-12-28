@@ -24,6 +24,8 @@ function person(
     screen: null,
     screenSince: null,
     handRaisedAt,
+    role: null,
+    hasAccount: false,
   };
 }
 

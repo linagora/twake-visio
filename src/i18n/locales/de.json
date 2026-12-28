@@ -94,6 +94,7 @@
   "participants.mute": "Stummschalten",
   "participants.remove": "Entfernen",
   "participants.promote": "Zum Administrator machen",
+  "participants.demote": "Administratorrolle entziehen",
   "waiting.knocking": "{{name}} möchte beitreten",
   "waiting.admit": "Zulassen",
   "waiting.refuse": "Ablehnen",

@@ -64,6 +64,8 @@ function person(identity: string, overrides: Partial<ParticipantView> = {}): Par
     screen: null,
     screenSince: null,
     handRaisedAt: null,
+    role: null,
+    hasAccount: false,
     ...overrides,
   };
 }

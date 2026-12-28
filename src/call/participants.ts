@@ -3,6 +3,7 @@ import type { Participant, Room } from 'livekit-client';
 
 import { readHandRaisedAt } from 'src/call/hands';
 import type { VideoTrackRef, ParticipantView, RoomView } from 'src/call/layout';
+import { readHasAccount, readRoomRole } from 'src/call/roles';
 
 // Tout ce qui peut changer ce qui s'affiche, et rien d'autre. Un événement
 // oublié ici ne casse rien de visible en développement : il fige simplement une
@@ -163,6 +164,8 @@ function readParticipant(participant: Participant): ParticipantView {
     screen,
     screenSince: sinceFor(screen),
     handRaisedAt: readHandRaisedAt(participant.attributes),
+    role: readRoomRole(participant.attributes),
+    hasAccount: readHasAccount(participant.attributes),
   };
 }
 

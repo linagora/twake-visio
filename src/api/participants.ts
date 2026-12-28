@@ -115,22 +115,17 @@ export async function removeParticipant(
 /**
  * Change le rôle d'un participant.
  *
- * **`update-participant/`, jamais `update-participant-role/`.** Le second
- * n'existe pas : mesuré le 2026-08-04 sur l'instance réelle, il rend la page
- * HTML de Django — exactement comme une route inventée pour l'occasion —, quand
- * le premier rend un 401 JSON. Le plan du périmètre B avait écrit le nom long,
- * son test l'avait figé, et « passer administrateur » échouait depuis.
+ * **`update-participant-role/`, jamais `update-participant/`.** Les deux
+ * existent, et la seconde ne sait changer que des métadonnées, des attributs,
+ * des permissions ou un nom : elle refuse un `role` par un 400.
  *
- * C'est le CORPS qui distingue les deux 404, jamais le statut : une route
- * absente et un salon introuvable rendent le même code. Le commentaire de
- * `muteParticipant` ci-dessus le disait déjà, et listait même
- * `update-participant/` parmi les routes qui répondent 401 — la bonne réponse
- * était écrite vingt lignes plus haut que le défaut.
+ * La première n'existait pas sur l'instance mesurée le 2026-08-04 (v1.24), d'où
+ * un détour par l'autre. Mesuré le 2026-12-28 sur `meet.linagora.com` (v1.48),
+ * elle répond 401 en JSON sans jeton, quand une route inventée rend la page HTML
+ * de Django.
  *
- * Réserve honnête : le NOM de la route est mesuré, la charge utile ne l'est
- * pas. `participant_identity` et `role` viennent du plan, et un serializer qui
- * en attendrait d'autres rendrait un 400 avec son motif — lisible, lui, à la
- * différence du 404 muet qu'on remplace.
+ * Le serveur refuse le propriétaire (403), soi-même (403) et une personne sans
+ * compte (404) : `participantsPanel.tsx` ne propose l'action à aucun des trois.
  */
 export async function updateParticipantRole(
   account: Account,
@@ -139,7 +134,7 @@ export async function updateParticipantRole(
   role: ParticipantRole,
 ): Promise<ApiResult<void>> {
   return toVoid(
-    await post(account, roomId, 'update-participant', {
+    await post(account, roomId, 'update-participant-role', {
       participant_identity: identity,
       role,
     }),

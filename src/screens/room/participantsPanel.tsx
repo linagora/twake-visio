@@ -125,6 +125,15 @@ function ParticipantRow({
   // impossible.
   const micTrackSid = participant.micTrackSid;
 
+  // Les mêmes règles que le client web (`ParticipantMenu.tsx`), et ce que le
+  // serveur refuserait de toute façon : on n'expulse ni ne rétrograde un
+  // propriétaire, et un rôle ne se donne qu'à un compte.
+  const canManage = canAct && participant.role !== 'owner';
+  const isAdministrator = participant.role === 'administrator';
+  // Un propriétaire sans micro publié n'a rien à proposer : la feuille
+  // s'ouvrirait vide.
+  const hasActions = canManage || (canAct && micTrackSid !== null);
+
   return (
     <>
       <List.Item
@@ -175,7 +184,7 @@ function ParticipantRow({
             : undefined
         }
         right={() =>
-          canAct ? (
+          hasActions ? (
             <IconButton
               testID="participant-actions"
               icon="dots-vertical"
@@ -197,7 +206,7 @@ function ParticipantRow({
           ) : null
         }
       />
-      {canAct ? (
+      {hasActions ? (
         // Le titre de la feuille est le NOM de la personne visée. C'est ce qui
         // manquait le plus : trois boutons posés sur une ligne dont le nom
         // était écrasé ne disaient pas sur qui ils agissaient.
@@ -227,27 +236,31 @@ function ParticipantRow({
               }}
             />
           ) : null}
-          <SheetRow
-            testID="participant-promote"
-            title={t('participants.promote')}
-            onPress={() => {
-              setSheetVisible(false);
-              onRole(participant.identity, 'administrator');
-            }}
-          />
+          {canManage && participant.hasAccount ? (
+            <SheetRow
+              testID={isAdministrator ? 'participant-demote' : 'participant-promote'}
+              title={t(isAdministrator ? 'participants.demote' : 'participants.promote')}
+              onPress={() => {
+                setSheetVisible(false);
+                onRole(participant.identity, isAdministrator ? 'member' : 'administrator');
+              }}
+            />
+          ) : null}
           {/* Expulser est la seule des trois qu'on ne rattrape pas : la
               personne doit rejoindre à nouveau. `rowTitleDanger` la distingue,
               et elle vient en dernier — jamais adjacente à l'action la plus
               anodine. */}
-          <SheetRow
-            testID="participant-remove"
-            title={t('participants.remove')}
-            titleStyle={styles.rowTitleDanger}
-            onPress={() => {
-              setSheetVisible(false);
-              onRemove(participant.identity);
-            }}
-          />
+          {canManage ? (
+            <SheetRow
+              testID="participant-remove"
+              title={t('participants.remove')}
+              titleStyle={styles.rowTitleDanger}
+              onPress={() => {
+                setSheetVisible(false);
+                onRemove(participant.identity);
+              }}
+            />
+          ) : null}
         </BottomSheet>
       ) : null}
     </>

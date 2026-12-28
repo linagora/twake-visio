@@ -94,6 +94,7 @@
   "participants.mute": "Mute",
   "participants.remove": "Remove",
   "participants.promote": "Make administrator",
+  "participants.demote": "Remove administrator role",
   "waiting.knocking": "{{name}} would like to join",
   "waiting.admit": "Admit",
   "waiting.refuse": "Refuse",
