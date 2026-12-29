@@ -44,6 +44,9 @@ export function InitialsAvatar({ name, size, testID }: Props): React.ReactElemen
       testID={testID}
     >
       <Text
+        // Le cercle a un diamètre fixe : des initiales qui grandiraient avec les
+        // réglages du téléphone en sortiraient. Le nom complet, à côté, grandit.
+        allowFontScaling={false}
         style={[styles.text, { fontSize: GLYPH[size] }]}
         testID={testID === undefined ? undefined : `${testID}-text`}
       >

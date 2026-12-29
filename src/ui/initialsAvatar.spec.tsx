@@ -65,6 +65,13 @@ describe('InitialsAvatar', () => {
     expect(screen.getByTestId('avatar')).toHaveStyle({ width: diameter, height: diameter });
   });
 
+  // La pastille a un diamètre fixe : des initiales qui grandiraient avec les
+  // grands caractères du téléphone en sortiraient.
+  it('garde la taille des initiales quand le téléphone agrandit les textes', async () => {
+    await render(<InitialsAvatar name="Michel Maudet" size="sm" testID="avatar" />);
+    expect(screen.getByTestId('avatar-text')).toHaveProp('allowFontScaling', false);
+  });
+
   it('reste circulaire quelle que soit la taille', async () => {
     await render(<InitialsAvatar name="Michel Maudet" size="lg" testID="avatar" />);
     expect(screen.getByTestId('avatar')).toHaveStyle({ borderRadius: 28 });

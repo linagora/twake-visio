@@ -181,6 +181,16 @@ describe('CallHeader', () => {
     });
   });
 
+  // La pastille et l'en-tête ont une place comptée : au-delà du double, le
+  // nombre de participants sort de sa pastille.
+  it('plafonne l’agrandissement des textes au double', async () => {
+    await render(header());
+
+    for (const id of ['title', 'timer', 'participants-count']) {
+      expect(screen.getByTestId(`call-header-${id}`)).toHaveProp('maxFontSizeMultiplier', 2);
+    }
+  });
+
   it('teinte le glyphe des participants', async () => {
     // `color` est une prop que `MaterialCommunityIcons` CONSOMME — voir
     // `tabBarIcon.spec.tsx`. Ce qu'il expose est un `Text` dont le STYLE porte
