@@ -1,6 +1,6 @@
 # Règles de confidentialité de Twake Visio
 
-**Dernière mise à jour : 28 décembre 2026.** Version de l'application concernée :
+**Dernière mise à jour : 29 décembre 2026.** Version de l'application concernée :
 1.0.0 et suivantes.
 
 Twake Visio est une application de visioconférence éditée par **LINAGORA**. Elle
@@ -73,6 +73,11 @@ Si quelqu'un lance un **enregistrement** ou une **transcription** de la réunion
 c'est le serveur de l'instance qui les réalise et les conserve, jamais votre
 téléphone. L'application le signale à l'écran, à tous les participants.
 
+**L'assistance de Twake**, seulement si vous signalez un participant.
+L'application prépare un e-mail dans votre messagerie, avec le nom affiché de
+cette personne, le lien de la réunion et une référence technique. Rien ne part
+tant que vous ne l'envoyez pas.
+
 ## Arrière-plan : ce que Google reçoit sur Android
 
 **Le calcul du flou et des images d'arrière-plan est entièrement local**, par ML
@@ -135,7 +140,7 @@ Pour signaler une faille de sécurité, suivez plutôt
 
 # Twake Visio Privacy Policy
 
-**Last updated: 28 December 2026.** Applies to version 1.0.0 and later.
+**Last updated: 29 December 2026.** Applies to version 1.0.0 and later.
 
 Twake Visio is a video conferencing app published by **LINAGORA**. It is a
 **client**: it runs no server of its own. You connect it to an instance of your
@@ -199,6 +204,10 @@ which instance you use.
 If someone starts a **recording** or a **transcription** of the meeting, the
 instance's server makes it and keeps it, never your phone. The app says so on
 screen, to every participant.
+
+**Twake support**, only if you report a participant. The app drafts an e-mail in
+your own mail app, with that person's display name, the meeting link and a
+technical reference. Nothing leaves until you send it.
 
 ## Background: what Google receives on Android
 
