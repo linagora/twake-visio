@@ -3,6 +3,7 @@ import { DisconnectReason, Room, RoomEvent } from 'livekit-client';
 
 import { startAudioRoute, stopAudioRoute } from 'src/call/audioRoute';
 import { startCallService, stopCallService } from 'src/call/callService';
+import { ignoreOwnLeave } from 'src/call/ownLeave';
 import type { CallState, RoomAccess } from 'src/call/types';
 
 /**
@@ -234,6 +235,7 @@ export function createCallSession(): CallSession {
       // cause. Constaté sur appareil.
       await startAudioRoute();
       await room.connect(access.livekitUrl, access.token);
+      ignoreOwnLeave(room);
       // APRÈS la connexion, pas avant : le service pose une notification
       // « Réunion en cours », et l'afficher pendant une tentative qui échoue
       // annoncerait une séance qui n'a jamais commencé. La route audio, elle,
