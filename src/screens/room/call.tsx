@@ -1,5 +1,4 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import React, {
   useCallback,
   useEffect,
@@ -70,6 +69,7 @@ import { WaitingBanner } from 'src/screens/room/waitingBanner';
 import { rememberVisitEnd } from 'src/rooms/journal';
 import { getRoomLabel } from 'src/rooms/titles';
 import { readPreferences } from 'src/settings/preferences';
+import { LightStatusBar } from 'src/ui/lightStatusBar';
 import { tokens } from 'src/ui/tokens';
 
 // Les seules raisons que l'écran sait dire quand il n'y a pas de séance. Ce
@@ -1128,10 +1128,7 @@ export function CallScreen(): React.ReactElement {
       style={[styles.root, { paddingTop: insets.top }]}
       behavior="padding"
     >
-      {/* Fond sombre : icônes CLAIRES. Empilé par-dessus la base sombre de
-            `app/_layout.tsx`, et dépilé au démontage par le `_propsStack` de
-            React Native — rien à défaire en partant. */}
-      <StatusBar style="light" />
+      <LightStatusBar />
       {/* **En plein écran : la barre et les commandes disparaissent, jamais
           une demande qui attend une réponse.**
 
