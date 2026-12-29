@@ -176,6 +176,25 @@ describe('EffectsSheet', () => {
       expect(screen.getByTestId('fx-none')).not.toHaveStyle({
         backgroundColor: tokens.color.brandStrong,
       });
+      expect(screen.getByTestId('fx-blur')).toBeSelected();
+      expect(screen.getByTestId('fx-none')).not.toBeSelected();
+    });
+
+    it('annonce « aucun » quand aucun effet n’est choisi', async () => {
+      await render(
+        withPaper(
+          <EffectsSheet
+            current={{ kind: 'none' }}
+            onEffectSelect={jest.fn()}
+            onSheetDismiss={jest.fn()}
+            testID="fx"
+            visible
+          />,
+        ),
+      );
+
+      expect(screen.getByTestId('fx-none')).toBeSelected();
+      expect(screen.getByTestId('fx-blur')).not.toBeSelected();
     });
 
     // La seconde conditionnelle : deux fonds de MÊME nature, départagés par
@@ -200,6 +219,10 @@ describe('EffectsSheet', () => {
       expect(screen.getByTestId('fx-image-4-frame')).not.toHaveStyle({
         backgroundColor: tokens.color.brandStrong,
       });
+      expect(screen.getByTestId('fx-image-5')).toBeSelected();
+      expect(screen.getByTestId('fx-image-4')).not.toBeSelected();
+      // Une image seule n'a rien à lire : elle s'annonçait « bouton ».
+      expect(screen.getByTestId('fx-image-5')).toHaveProp('accessibilityLabel', 'effects.title 6');
     });
   });
 

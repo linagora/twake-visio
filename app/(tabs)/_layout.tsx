@@ -21,6 +21,9 @@ import { tokens } from 'src/ui/tokens';
 // main pour ce seul aplat.
 //
 // expo-router requires a default export for every file under app/.
+// Chaque onglet donne son `tabBarAccessibilityLabel` : sans lui, expo-router
+// compose le sien sur iPhone, en anglais dans toutes les langues (« Accueil, tab,
+// 1 of 3 », `BottomTabBar.js`).
 export default function TabsLayout(): React.ReactElement {
   const { t } = useTranslation();
 
@@ -47,6 +50,7 @@ export default function TabsLayout(): React.ReactElement {
       <Tabs.Screen
         name="home"
         options={{
+          tabBarAccessibilityLabel: t('tabs.home'),
           tabBarButtonTestID: 'tab-home',
           tabBarIcon: ({ focused }) => (
             <TabBarIcon focused={focused} name="video-outline" testID="tab-icon-home" />
@@ -57,6 +61,7 @@ export default function TabsLayout(): React.ReactElement {
       <Tabs.Screen
         name="historique"
         options={{
+          tabBarAccessibilityLabel: t('tabs.history'),
           tabBarButtonTestID: 'tab-historique',
           tabBarIcon: ({ focused }) => (
             <TabBarIcon focused={focused} name="clock-outline" testID="tab-icon-historique" />
@@ -67,6 +72,7 @@ export default function TabsLayout(): React.ReactElement {
       <Tabs.Screen
         name="reglages"
         options={{
+          tabBarAccessibilityLabel: t('tabs.settings'),
           tabBarButtonTestID: 'tab-reglages',
           tabBarIcon: ({ focused }) => (
             <TabBarIcon focused={focused} name="cog-outline" testID="tab-icon-reglages" />

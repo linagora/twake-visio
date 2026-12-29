@@ -165,6 +165,7 @@ export function CallHeader({
   onShareLink,
 }: CallHeaderProps): React.ReactElement {
   const { t } = useTranslation();
+  const countLabel = t('call.participantCount', { count: participantCount });
 
   return (
     <View style={styles.root} testID="call-header">
@@ -219,6 +220,7 @@ export function CallHeader({
         </View>
       </View>
       <Pressable
+        accessibilityLabel={`${t('participants.title')}, ${countLabel}`}
         accessibilityRole="button"
         onPress={onParticipantsPress}
         style={styles.participants}
@@ -231,7 +233,7 @@ export function CallHeader({
           testID="call-header-participants-glyph"
         />
         <Text style={styles.participantsCount} testID="call-header-participants-count">
-          {t('call.participantCount', { count: participantCount })}
+          {countLabel}
         </Text>
       </Pressable>
     </View>

@@ -277,7 +277,7 @@ export function CallControlBar({
         style={[barStyles.button, micOn ? null : barStyles.danger]}
         hitSlop={BAR_HIT_SLOP}
         onPress={onMicToggle}
-        accessibilityLabel={t('call.muted')}
+        accessibilityLabel={t(micOn ? 'call.disableMicrophone' : 'call.enableMicrophone')}
       />
       {/* La paire caméra : la bascule et le chevron qui lui colle. */}
       <View style={styles.cameraGroup}>
@@ -289,7 +289,7 @@ export function CallControlBar({
           style={[barStyles.button, cameraOn ? null : barStyles.danger]}
           hitSlop={BAR_HIT_SLOP}
           onPress={onCameraToggle}
-          accessibilityLabel={t('prejoin.cameraOff')}
+          accessibilityLabel={t(cameraOn ? 'call.disableCamera' : 'call.enableCamera')}
         />
         <CameraMenu
           cameras={cameras}
