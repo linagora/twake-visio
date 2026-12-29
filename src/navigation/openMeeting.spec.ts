@@ -1,11 +1,16 @@
+import { renderHook } from '@testing-library/react-native';
+
 import * as accounts from 'src/auth/accounts';
 import * as guest from 'src/auth/guest';
 import { DEFAULT_SERVER_URL } from 'src/constants';
-import { redirectSystemPath, resolveDeepLink } from 'src/navigation/openMeeting';
+import { useCurrentMeeting } from 'src/navigation/currentMeeting';
+import { openEntry, redirectSystemPath, resolveDeepLink } from 'src/navigation/openMeeting';
 
+jest.mock('expo-router', () => ({ router: { push: jest.fn() } }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
 
 const browser = jest.requireMock('expo-web-browser') as { openBrowserAsync: jest.Mock };
+const { router } = jest.requireMock('expo-router') as { router: { push: jest.Mock } };
 
 const HOSTS = ['meet.linagora.com', 'visio.twake.app'] as const;
 const LINAGORA = 'https://meet.linagora.com';
@@ -92,6 +97,7 @@ describe('redirectSystemPath', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     browser.openBrowserAsync.mockClear();
+    router.push.mockClear();
     startGuest = jest.spyOn(guest, 'startGuestSession').mockImplementation(() => undefined);
   });
 
@@ -133,4 +139,48 @@ describe('redirectSystemPath', () => {
       expect(browser.openBrowserAsync).not.toHaveBeenCalled();
     },
   );
+
+  // Un lien touché en pleine réunion. La session d'invité ne change de serveur
+  // qu'une fois la réunion en cours quittée : elle est encore la sienne.
+  it('laisse la réunion en cours décider d’abord, puis ouvre l’autre', async () => {
+    signInOn(null);
+    const onMeetingAsked = jest.fn();
+    await renderHook(() => useCurrentMeeting('en-cours', onMeetingAsked));
+
+    expect(redirectSystemPath({ path: MEETING, initial: false })).toBe(null);
+    expect(startGuest).not.toHaveBeenCalled();
+    expect(router.push).not.toHaveBeenCalled();
+
+    const [open] = onMeetingAsked.mock.calls[0] as [() => void];
+    open();
+
+    expect(startGuest).toHaveBeenCalledWith('https://meet.linagora.com');
+    expect(router.push).toHaveBeenCalledWith('/room/abc-defg-hij/prejoin');
+  });
+});
+
+describe('openEntry', () => {
+  const ENTRY = '/room/abc-defg-hij/prejoin';
+
+  beforeEach(() => {
+    router.push.mockClear();
+  });
+
+  it('ouvre l’entrée de la réunion', () => {
+    openEntry(ENTRY);
+
+    expect(router.push.mock.calls).toEqual([[ENTRY]]);
+  });
+
+  it('laisse la réunion en cours décider d’abord, puis ouvre l’autre', async () => {
+    const onMeetingAsked = jest.fn();
+    await renderHook(() => useCurrentMeeting('en-cours', onMeetingAsked));
+
+    openEntry(ENTRY);
+    expect(router.push).not.toHaveBeenCalled();
+
+    const [open] = onMeetingAsked.mock.calls[0] as [() => void];
+    open();
+    expect(router.push.mock.calls).toEqual([[ENTRY]]);
+  });
 });

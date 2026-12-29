@@ -21,6 +21,7 @@ import type { CameraChoice } from 'src/call/devices';
 import * as effects from 'src/call/backgroundEffect';
 import * as media from 'src/call/media';
 import type { AccessLevel, CallState, RoomAccess } from 'src/call/types';
+import { deferToCurrentMeeting } from 'src/navigation/currentMeeting';
 import { resetPreferences, writePreference } from 'src/settings/preferences';
 import { CallScreen } from './call';
 import { BAR_SURFACE_COLOR } from './controlBar';
@@ -3917,7 +3918,6 @@ describe("CallScreen, bouton retour d'Android", () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
   });
 
-  // Un lien touché en réunion pose le pré-join d'une AUTRE réunion par-dessus.
   it("laisse son retour à l'écran posé par-dessus la séance", async () => {
     await renderCall();
     mockIsFocused = false;
@@ -3933,6 +3933,93 @@ describe("CallScreen, bouton retour d'Android", () => {
     await view.unmount();
 
     expect(await pressBack()).toBe(false);
+  });
+});
+
+// Un lien ou un rappel touché en pleine réunion. L'entrée de l'autre se posait
+// par-dessus : la première continuait dessous, et on était entendu dans les deux.
+describe('CallScreen, quand on demande une réunion', () => {
+  async function askFor(slug: string): Promise<jest.Mock> {
+    const open = jest.fn();
+    await act(async () => {
+      deferToCurrentMeeting(`/room/${slug}/prejoin`, open);
+    });
+    return open;
+  }
+  const askForAnother = (): Promise<jest.Mock> => askFor('ailleurs');
+
+  it.each(['connecting', 'connected', 'reconnecting'] as const)(
+    "reste dans celle-ci quand c'est elle (%s)",
+    async (status) => {
+      mockCallState = { status };
+      await renderCall();
+
+      const open = await askFor('reunion');
+
+      expect(screen.queryByTestId('leave-sheet-title')).toBe(null);
+      expect(mockDisconnect).not.toHaveBeenCalled();
+      expect(open).not.toHaveBeenCalled();
+    },
+  );
+
+  it("la rouvre quand c'est elle, mais qu'elle est terminée", async () => {
+    mockCallState = { status: 'disconnected', reason: 'closed' };
+    await renderCall();
+
+    const open = await askFor('reunion');
+
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+    expect(mockReplace).toHaveBeenCalledWith('/home');
+  });
+
+  it('demande avant de quitter celle-ci', async () => {
+    await renderCall();
+
+    const open = await askForAnother();
+
+    expect(screen.getByTestId('leave-sheet-title')).toHaveTextContent('call.leaveQuestion');
+    expect(mockDisconnect).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("ouvre l'autre une fois celle-ci quittée, et pas avant", async () => {
+    await renderCall();
+    const open = await askForAnother();
+    const order: string[] = [];
+    mockDisconnect.mockImplementation(async () => void order.push('quitte'));
+    mockReplace.mockImplementation((route: string) => void order.push(route));
+    open.mockImplementation(() => void order.push('ouvre'));
+
+    await fireEvent.press(screen.getByTestId('leave-confirm'));
+
+    await waitFor(() => expect(order).toEqual(['quitte', '/home', 'ouvre']));
+  });
+
+  it("oublie l'autre quand on choisit de rester", async () => {
+    await renderCall();
+    const open = await askForAnother();
+    await fireEvent.press(screen.getByTestId('leave-cancel'));
+    await waitFor(() => expect(screen.queryByTestId('leave-sheet-title')).toBe(null));
+    expect(mockDisconnect).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByTestId('leave-btn'));
+
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['avant la connexion', { status: 'idle' }],
+    ['pendant la connexion', { status: 'connecting' }],
+    ["sur l'écran d'erreur", { status: 'disconnected', reason: 'closed' }],
+  ] as const)("ouvre l'autre sans rien demander %s", async (_label, state) => {
+    mockCallState = state;
+    await renderCall();
+
+    const open = await askForAnother();
+
+    expect(mockDisconnect).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
   });
 });
 

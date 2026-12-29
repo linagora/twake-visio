@@ -1,6 +1,13 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
@@ -45,6 +52,7 @@ import { createRecordingStore } from 'src/call/recordingStore';
 import { takeRoomAccess } from 'src/call/pendingAccess';
 import type { CallState, RoomAccess } from 'src/call/types';
 import { useCallLayout } from 'src/call/useCallLayout';
+import { useCurrentMeeting } from 'src/navigation/currentMeeting';
 import { useBackPress } from 'src/navigation/useBackPress';
 import { openReportMail } from 'src/rooms/reportMail';
 import { shareMeetingLink } from 'src/rooms/shareLink';
@@ -255,6 +263,9 @@ export function CallScreen(): React.ReactElement {
 
   // « Quitter la réunion ? », posée par le bouton retour d'Android.
   const [isLeaveAsked, setIsLeaveAsked] = useState(false);
+  // L'autre réunion demandée pendant celle-ci, qui s'ouvre une fois qu'on l'a
+  // quittée.
+  const openNext = useRef<(() => void) | null>(null);
 
   // `subscribe()` ne pousse pas l'état courant : il n'enregistre l'abonné que
   // pour les transitions suivantes. Lire `getState()` ici est ce qui rend
@@ -870,6 +881,7 @@ export function CallScreen(): React.ReactElement {
         const current = getVisitor();
         if (current?.kind === 'guest') endGuestSession();
         router.replace(current?.kind === 'guest' ? '/welcome' : '/home');
+        openNext.current?.();
       });
   };
 
@@ -1108,6 +1120,18 @@ export function CallScreen(): React.ReactElement {
     else setIsLeaveAsked(true);
   });
 
+  useCurrentMeeting(slug, (open, isSame) => {
+    if (isSame && message === null) return;
+    openNext.current = open;
+    if (message !== null || isConnecting) handleLeave();
+    else setIsLeaveAsked(true);
+  });
+
+  const handleStay = (): void => {
+    openNext.current = null;
+    setIsLeaveAsked(false);
+  };
+
   if (message !== null) {
     return (
       <View style={styles.centered}>
@@ -1324,11 +1348,7 @@ export function CallScreen(): React.ReactElement {
         onLeave={handleLeave}
       />
 
-      <LeaveSheet
-        visible={isLeaveAsked}
-        onLeave={handleLeave}
-        onSheetDismiss={() => setIsLeaveAsked(false)}
-      />
+      <LeaveSheet visible={isLeaveAsked} onLeave={handleLeave} onSheetDismiss={handleStay} />
 
       {/* Dernier enfant de `styles.root` : peint au-dessus de tout le reste de
           l'écran, bandeaux et barre de contrôle compris. Ne rend rien au

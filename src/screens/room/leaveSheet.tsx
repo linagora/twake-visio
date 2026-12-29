@@ -12,7 +12,8 @@ type Props = {
 };
 
 /**
- * La question posée avant de sortir par le bouton retour d'Android.
+ * La question posée avant de sortir par le bouton retour d'Android, ou pour une
+ * autre réunion dont on vient de toucher le lien ou le rappel.
  *
  * Le bouton rouge de la barre, lui, ne demande rien : on ne le touche pas par
  * réflexe.

@@ -9,6 +9,7 @@ import * as pending from 'src/call/pendingAccess';
 import * as accounts from 'src/auth/accounts';
 import * as guest from 'src/auth/guest';
 import * as visitor from 'src/auth/visitor';
+import { deferToCurrentMeeting } from 'src/navigation/currentMeeting';
 import { LobbyScreen } from './lobby';
 
 // Le nom doit commencer par `mock` : babel-plugin-jest-hoist remonte
@@ -956,6 +957,59 @@ describe('LobbyScreen, la sortie', () => {
 // Tâche 8 : `getVisitor()` remplace `getActiveAccount()` partout où cet écran
 // lit le visiteur, exactement comme la Tâche 7 l'a fait pour le pré-join. Pour un invité, `access === null` n'est PLUS un échec : c'est le
 // cas nominal, la personne n'a simplement encore reçu aucune réponse.
+describe('LobbyScreen, quand on demande une réunion', () => {
+  it.each([
+    ['en attente', { ok: true, value: { ...ACCEPTED, status: 'waiting' } }, 'lobby-waiting'],
+    ['sans modérateur', { ok: false, error: { kind: 'forbidden' } }, 'lobby-no-moderator'],
+  ] as const)("garde sa place quand c'est elle (%s)", async (_label, answer, testID) => {
+    jest.spyOn(rooms, 'requestEntry').mockResolvedValue(answer);
+    await render(<LobbyScreen />);
+    await waitFor(() => expect(screen.getByTestId(testID)).toBeTruthy());
+    const open = jest.fn();
+
+    await act(async () => {
+      deferToCurrentMeeting('/room/reunion/prejoin', open);
+    });
+
+    expect(open).not.toHaveBeenCalled();
+    expect(mockReplace).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['un refus', { ok: true, value: { ...ACCEPTED, status: 'denied' } }, 'lobby-denied'],
+    ['un échec', { ok: false, error: { kind: 'unauthorized' } }, 'lobby-error'],
+  ] as const)("la rouvre quand c'est elle, après %s", async (_label, answer, testID) => {
+    jest.spyOn(rooms, 'requestEntry').mockResolvedValue(answer);
+    await render(<LobbyScreen />);
+    await waitFor(() => expect(screen.getByTestId(testID)).toBeTruthy());
+    const open = jest.fn();
+
+    await act(async () => {
+      deferToCurrentMeeting('/room/reunion/prejoin', open);
+    });
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(mockReplace).toHaveBeenCalledWith('/home');
+  });
+
+  it("quitte la file sans rien demander, puis ouvre l'autre", async () => {
+    jest.spyOn(rooms, 'requestEntry').mockResolvedValue({
+      ok: true,
+      value: { participantId: 'p-1', status: 'waiting', livekitUrl: null, token: null },
+    });
+    await render(<LobbyScreen />);
+    await waitFor(() => expect(screen.getByTestId('lobby-waiting')).toBeTruthy());
+    const order: string[] = [];
+    mockReplace.mockImplementationOnce((route: string) => void order.push(route));
+
+    await act(async () => {
+      deferToCurrentMeeting('/room/ailleurs/prejoin', () => void order.push('ouvre'));
+    });
+
+    expect(order).toEqual(['/home', 'ouvre']);
+  });
+});
+
 describe("la salle d'attente en invité", () => {
   it('demande son entrée sous le nom mémorisé', async () => {
     jest.spyOn(visitor, 'getVisitor').mockReturnValue(GUEST);
