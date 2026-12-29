@@ -1,5 +1,7 @@
 import { createMMKV } from 'react-native-mmkv';
 
+import type { Room } from 'src/call/types';
+
 // Un intitulé lisible, gardé sur l'appareil.
 //
 // meet ne peut pas le porter. Son modèle impose `slug = slugify(name)`, et le
@@ -30,6 +32,11 @@ export function rememberRoomTitle(slug: string, title: string): void {
 
 export function findRoomTitle(slug: string): string | null {
   return store.getString(keyFor(slug)) ?? null;
+}
+
+/** Le nom à montrer pour un salon : son intitulé s'il est connu ici, sinon son code. */
+export function getRoomLabel(room: Pick<Room, 'slug' | 'name'>): string {
+  return findRoomTitle(room.slug) ?? room.name;
 }
 
 export function forgetRoomTitle(slug: string): void {

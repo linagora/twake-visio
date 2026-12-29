@@ -22,6 +22,7 @@ import * as effects from 'src/call/backgroundEffect';
 import * as media from 'src/call/media';
 import type { AccessLevel, CallState, RoomAccess } from 'src/call/types';
 import { deferToCurrentMeeting } from 'src/navigation/currentMeeting';
+import * as titles from 'src/rooms/titles';
 import { resetPreferences, writePreference } from 'src/settings/preferences';
 import { CallScreen } from './call';
 import { BAR_SURFACE_COLOR } from './controlBar';
@@ -3630,6 +3631,14 @@ describe('CallScreen — le chat', () => {
       await renderCall();
 
       expect(screen.getByTestId('call-header-title')).toHaveTextContent('Réunion');
+    });
+
+    it('la nomme comme on l’a appelée en la créant', async () => {
+      titles.rememberRoomTitle('reunion', 'Point hebdo');
+      await renderCall();
+      titles.forgetRoomTitle('reunion');
+
+      expect(screen.getByTestId('call-header-title')).toHaveTextContent('Point hebdo');
     });
 
     it('compte les personnes présentes', async () => {

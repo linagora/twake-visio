@@ -19,6 +19,7 @@ import type { Room } from 'src/call/types';
 import { useCameraPreview } from 'src/call/cameraPreview';
 import { TERMS_OF_USE_URL } from 'src/constants';
 import { rememberVisit } from 'src/rooms/journal';
+import { getRoomLabel } from 'src/rooms/titles';
 import {
   applyEffect,
   areEffectsSupported,
@@ -113,7 +114,14 @@ const styles = StyleSheet.create({
   previewIdle: { alignItems: 'center', flex: 1, gap: 12, justifyContent: 'center' },
   previewLabel: { color: tokens.color.muted, fontFamily: tokens.font.semiBold, fontSize: 13 },
   root: { backgroundColor: tokens.color.backgroundDark, flex: 1 },
-  roomName: { color: tokens.color.textDark, fontFamily: tokens.font.extraBold, fontSize: 16 },
+  // `flexShrink` : sans lui, un intitulé long sort de l'écran au lieu de se
+  // tronquer. Même raison que le titre de `callHeader.tsx`.
+  roomName: {
+    color: tokens.color.textDark,
+    flexShrink: 1,
+    fontFamily: tokens.font.extraBold,
+    fontSize: 16,
+  },
   terms: {
     color: tokens.color.textDark,
     fontFamily: tokens.font.medium,
@@ -310,7 +318,7 @@ export function PrejoinScreen(): React.ReactElement {
     if (visitor.kind === 'guest') {
       rememberGuestName(name.trim());
     } else {
-      rememberVisit(slug, room.name, Date.now());
+      rememberVisit(slug, getRoomLabel(room), Date.now());
     }
 
     let result: ApiResult<JoinOutcome>;
@@ -413,7 +421,7 @@ export function PrejoinScreen(): React.ReactElement {
           <MaterialCommunityIcons color={tokens.color.textDark} name="chevron-left" size={20} />
         </Pressable>
         <Text numberOfLines={1} style={styles.roomName} testID="prejoin-room-name">
-          {room.name}
+          {getRoomLabel(room)}
         </Text>
       </View>
 
