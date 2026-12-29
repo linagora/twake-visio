@@ -266,20 +266,17 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
       segmenter.process(InputImage.fromBitmap(input, rotation)),
     )
     late = detection
-    val mask = try {
+    try {
       Tasks.await(detection.task, SEGMENTATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
     } catch (error: Exception) {
-      if (!detection.task.isComplete) {
-        Log.w(TAG, "détection en retard")
-        return
-      }
-      Log.w(TAG, "détection échouée", error)
-      null
+      Log.w(TAG, "détection en retard ou échouée : $error")
     }
+    segNanos += SystemClock.elapsedRealtimeNanos() - segmentationStart
+    if (!detection.task.isComplete) return
     late = null
     if (detection.input !== input) detection.input.recycle()
-    if (mask == null) return
-    segNanos += SystemClock.elapsedRealtimeNanos() - segmentationStart
+    if (!detection.task.isSuccessful) return
+    val mask = detection.task.result
 
     val maskStart = SystemClock.elapsedRealtimeNanos()
     val confidences = mask.buffer
