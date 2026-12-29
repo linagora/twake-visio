@@ -18,6 +18,11 @@ on:
         required: false
         type: boolean
         default: false
+      send_to_testflight:
+        description: 'Envoyer sur TestFlight (décocher pour seulement construire et signer)'
+        required: false
+        type: boolean
+        default: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -132,6 +137,7 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
           MARKETING_VERSION: ${{ steps.version.outputs.marketing }}
           RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
+          SEND_TO_TESTFLIGHT: ${{ github.event.inputs.send_to_testflight }}
         run: bundle exec fastlane ios distribute
 
       - name: Publier l'IPA en artefact

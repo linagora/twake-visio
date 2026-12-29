@@ -1,10 +1,11 @@
 name: Provisionner iOS (créer les profils match manquants)
 
-# À lancer UNE FOIS, à la main, avant la première publication iOS — et à
-# nouveau le jour où l'application gagne une extension.
+# À lancer à la main avant la première publication iOS, puis à nouveau le jour où
+# l'application gagne une extension, ou quand une capacité de l'App ID change dans
+# le portail Apple : ce changement invalide le profil.
 #
 # La lane de publication tourne en `readonly` : la CI ne fabrique jamais de
-# certificat, elle ne fait que consommer ceux du dépôt match. Ce workflow-ci est
+# certificat, elle ne fait que consommer celui du dépôt match. Ce workflow-ci est
 # la seule exception, et c'est pourquoi il n'est jamais déclenché
 # automatiquement — créer un profil est un effet de bord sur le compte Apple de
 # toute l'équipe.
@@ -45,9 +46,9 @@ jobs:
           ruby-version: '3.4'
           bundler-cache: true
 
-      # ÉCRITURE, ici : cette clé doit pouvoir pousser dans le dépôt match.
-      # C'est la différence avec la lane de publication, et la raison pour
-      # laquelle ce workflow reste manuel.
+      # LECTURE, ici aussi. Le profil est créé chez Apple, puis son dépôt dans
+      # git est refusé et le workflow finit au vert malgré cette erreur. C'est
+      # suffisant : la publication prend le profil chez Apple.
       - name: Autoriser l'accès au dépôt de certificats match
         uses: webfactory/ssh-agent@e83874834305fe9a4a2997156cb26c5de65a8555 # v0.10.0
         with:
