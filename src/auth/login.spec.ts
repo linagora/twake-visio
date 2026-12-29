@@ -116,6 +116,33 @@ describe('signIn', () => {
 
     expect(result).toEqual({ ok: false, error: 'cancelled' });
   });
+
+  // Mesuré sur un iPhone simulé dont l'app n'avait pas le droit d'écrire au
+  // trousseau : le SSO répondait, puis l'écran restait tel quel, sans un mot.
+  it('rend un échec quand le trousseau refuse les jetons', async () => {
+    jest.spyOn(webBrowser, 'openAuthSessionAsync').mockImplementation(async (url) => {
+      const state = new URL(url).searchParams.get('state');
+      return { type: 'success', url: `twakevisio://callback?code=abc&state=${state}` } as never;
+    });
+    jest.spyOn(oidc, 'exchangeCode').mockResolvedValue({
+      ok: true,
+      value: { accessToken: 'at', refreshToken: 'rt', idToken: null, expiresAt: Date.now() + 1000 },
+    });
+    jest.spyOn(storage, 'saveTokens').mockRejectedValue(new Error('errSecMissingEntitlement'));
+
+    const result = await signIn('https://meet.linagora.com');
+
+    expect(result).toEqual({ ok: false, error: 'unexpected' });
+    expect(getActiveAccount()).toBeNull();
+  });
+
+  it("rend un échec quand le navigateur refuse de s'ouvrir", async () => {
+    jest.spyOn(webBrowser, 'openAuthSessionAsync').mockRejectedValue(new Error('déjà ouvert'));
+
+    const result = await signIn('https://meet.linagora.com');
+
+    expect(result).toEqual({ ok: false, error: 'unexpected' });
+  });
 });
 
 describe('signOut', () => {
