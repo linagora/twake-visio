@@ -1,6 +1,6 @@
-import { permissions } from '@livekit/react-native-webrtc';
 import { ConnectionState, Track, type Room } from 'livekit-client';
 
+import { orGiveUp, requestAccess } from 'src/call/access';
 import { publishEffectCamera } from 'src/call/backgroundEffect';
 import type { FacingMode } from 'src/call/media';
 
@@ -40,7 +40,7 @@ async function publishCamera(room: Room, facing: FacingMode): Promise<void> {
   // Perdre un fond est un désagrément ; perdre la caméra est une panne.
   const isPublished = await publishEffectCamera(room, facing).catch(() => false);
   if (isPublished || room.state === ConnectionState.Disconnected) return;
-  await room.localParticipant.setCameraEnabled(true, { facingMode: facing });
+  await orGiveUp(room.localParticipant.setCameraEnabled(true, { facingMode: facing }));
 }
 
 // Allume la caméra, ou change d'objectif quand elle l'est déjà. Rejette quand
@@ -49,7 +49,7 @@ export function turnCameraOn(room: Room, facing: FacingMode): Promise<void> {
   return enqueue(room, async () => {
     // Demandé ici et non au repli : LiveKit redemanderait aussitôt un accès
     // qu'on vient de refuser.
-    if (!(await permissions.request({ name: 'camera' }))) throw new Error('camera access denied');
+    if (!(await requestAccess(room, 'camera'))) throw new Error('camera access denied');
     await publishCamera(room, facing);
   });
 }

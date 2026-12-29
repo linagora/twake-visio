@@ -2,59 +2,34 @@ import { PermissionsAndroid, Platform } from 'react-native';
 
 import {
   ensureBluetoothPermission,
-  ensureMediaPermissions,
+  ensureMicrophonePermission,
   ensureNotificationPermission,
 } from 'src/call/permissions';
 
-describe('ensureMediaPermissions', () => {
+describe('ensureMicrophonePermission', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
 
-  it('demande la caméra et le micro sur Android', async () => {
+  // La caméra n'est pas de cette demande : elle se demande quand on l'ouvre.
+  it.each([
+    ['granted', true],
+    ['denied', false],
+    ['never_ask_again', false],
+  ] as const)('demande le micro sur Android, et lit la réponse %s', async (answer, expected) => {
     jest.replaceProperty(Platform, 'OS', 'android');
-    const request = jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue({
-      [PermissionsAndroid.PERMISSIONS.CAMERA]: 'granted',
-      [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]: 'granted',
-    } as never);
+    const request = jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue(answer);
 
-    await expect(ensureMediaPermissions()).resolves.toBe(true);
+    await expect(ensureMicrophonePermission()).resolves.toBe(expected);
 
-    // Les deux dans le même appel : demander le micro seulement après un refus
-    // de la caméra imposerait deux invites successives à la personne.
-    expect(request).toHaveBeenCalledWith([
-      PermissionsAndroid.PERMISSIONS.CAMERA,
-      PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-    ]);
-  });
-
-  it('rend false si le micro est refusé, même caméra accordée', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-    jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue({
-      [PermissionsAndroid.PERMISSIONS.CAMERA]: 'granted',
-      [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]: 'denied',
-    } as never);
-
-    // Une réunion sans micro n'est pas une réunion dégradée, c'est une réunion
-    // muette : l'appelant doit pouvoir le dire avant d'entrer.
-    await expect(ensureMediaPermissions()).resolves.toBe(false);
-  });
-
-  it('rend false sur un refus définitif', async () => {
-    jest.replaceProperty(Platform, 'OS', 'android');
-    jest.spyOn(PermissionsAndroid, 'requestMultiple').mockResolvedValue({
-      [PermissionsAndroid.PERMISSIONS.CAMERA]: 'never_ask_again',
-      [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]: 'never_ask_again',
-    } as never);
-
-    await expect(ensureMediaPermissions()).resolves.toBe(false);
+    expect(request.mock.calls).toEqual([[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO]]);
   });
 
   it("ne demande rien hors d'Android, où les invites viennent du système", async () => {
-    const request = jest.spyOn(PermissionsAndroid, 'requestMultiple');
+    const request = jest.spyOn(PermissionsAndroid, 'request');
     jest.replaceProperty(Platform, 'OS', 'ios');
 
-    await expect(ensureMediaPermissions()).resolves.toBe(true);
+    await expect(ensureMicrophonePermission()).resolves.toBe(true);
 
     expect(request).not.toHaveBeenCalled();
   });

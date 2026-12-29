@@ -1,12 +1,7 @@
 import { mediaDevices } from '@livekit/react-native-webrtc';
 import type { Room } from 'livekit-client';
 
-import {
-  listCameras,
-  readActiveCameraId,
-  selectCamera,
-  setMicrophoneEnabled,
-} from 'src/call/media';
+import { listCameras, readActiveCameraId, selectCamera } from 'src/call/media';
 
 jest.mock('livekit-client', () => ({
   Track: { Source: { Camera: 'camera', ScreenShare: 'screen_share' } },
@@ -18,30 +13,20 @@ jest.mock('livekit-client', () => ({
   Room: { getLocalDevices: (...args: unknown[]) => mockGetLocalDevices(...args) },
 }));
 
-const mockSetMicrophoneEnabled = jest.fn();
 const mockSwitchActiveDevice = jest.fn();
 const mockGetActiveDevice = jest.fn();
 const mockGetLocalDevices = jest.fn();
 
 const ROOM = {
-  localParticipant: { setMicrophoneEnabled: mockSetMicrophoneEnabled },
   switchActiveDevice: mockSwitchActiveDevice,
   getActiveDevice: mockGetActiveDevice,
 } as unknown as Room;
 
 beforeEach(() => {
-  mockSetMicrophoneEnabled.mockReset().mockResolvedValue(undefined);
   mockSwitchActiveDevice.mockReset().mockResolvedValue(true);
   mockGetActiveDevice.mockReset().mockReturnValue(undefined);
   mockGetLocalDevices.mockReset();
   jest.mocked(mediaDevices.enumerateDevices).mockReset().mockResolvedValue([]);
-});
-
-describe('setMicrophoneEnabled', () => {
-  it("transmet l'activation au participant local", async () => {
-    await setMicrophoneEnabled(ROOM, false);
-    expect(mockSetMicrophoneEnabled).toHaveBeenCalledWith(false);
-  });
 });
 
 describe('listCameras', () => {

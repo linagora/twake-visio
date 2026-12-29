@@ -3,6 +3,7 @@ import { ConnectionState, Track, type Room } from 'livekit-client';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { useEffect, useState } from 'react';
 
+import { orGiveUp } from 'src/call/access';
 import type { FacingMode } from 'src/call/media';
 
 const WIDTH = 640;
@@ -97,10 +98,12 @@ export async function publishEffectCamera(room: Room, facing: FacingMode): Promi
     // Quitter pendant que l'objectif s'ouvre : LiveKit attendrait la connexion
     // quinze secondes avant de rendre la piste, caméra allumée.
     if (room.state === ConnectionState.Disconnected) throw new Error('meeting left');
-    await room.localParticipant.publishTrack(track as never, {
-      simulcast: false,
-      source: Track.Source.Camera,
-    });
+    await orGiveUp(
+      room.localParticipant.publishTrack(track as never, {
+        simulcast: false,
+        source: Track.Source.Camera,
+      }),
+    );
   } catch (error) {
     // Personne d'autre ne connaît cette piste.
     track.stop();

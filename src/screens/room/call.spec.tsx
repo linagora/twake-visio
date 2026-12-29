@@ -21,6 +21,8 @@ import type { CameraChoice } from 'src/call/devices';
 import * as effects from 'src/call/backgroundEffect';
 import * as camera from 'src/call/camera';
 import * as media from 'src/call/media';
+import * as microphone from 'src/call/microphone';
+import * as permissions from 'src/call/permissions';
 import type { AccessLevel, CallState, RoomAccess } from 'src/call/types';
 import { deferToCurrentMeeting } from 'src/navigation/currentMeeting';
 import * as titles from 'src/rooms/titles';
@@ -549,7 +551,8 @@ beforeEach(() => {
   // d'abord, pour qu'aucun accès laissé par un test ne soit lu par le suivant.
   pending.clearPendingAccess();
   pending.stashRoomAccess('reunion', GRANTED);
-  jest.spyOn(media, 'setMicrophoneEnabled').mockResolvedValue();
+  jest.spyOn(microphone, 'turnMicrophoneOn').mockResolvedValue();
+  jest.spyOn(microphone, 'turnMicrophoneOff').mockResolvedValue();
   jest.spyOn(camera, 'turnCameraOn').mockResolvedValue();
   jest.spyOn(camera, 'turnCameraOff').mockResolvedValue();
   jest.spyOn(media, 'listCameras').mockResolvedValue([]);
@@ -702,8 +705,10 @@ describe('CallScreen', () => {
 
       await renderCall();
 
-      await waitFor(() => expect(media.setMicrophoneEnabled).toHaveBeenCalledWith(mockRoom, on));
-      expect(media.setMicrophoneEnabled).not.toHaveBeenCalledWith(mockRoom, !on);
+      // La caméra part au même instant : la voir demandée dit que le micro
+      // l'aurait été aussi.
+      await waitFor(() => expect(camera.turnCameraOn).toHaveBeenCalled());
+      expect(jest.mocked(microphone.turnMicrophoneOn).mock.calls).toEqual(on ? [[mockRoom]] : []);
       expect(screen.getByTestId('mic-toggle-container')).toHaveStyle({
         backgroundColor: on ? BAR_SURFACE_COLOR : DANGER,
       });
@@ -722,7 +727,7 @@ describe('CallScreen', () => {
 
       // Le micro part au même instant : le voir demandé dit que la caméra l'aurait
       // été aussi.
-      await waitFor(() => expect(media.setMicrophoneEnabled).toHaveBeenCalled());
+      await waitFor(() => expect(microphone.turnMicrophoneOn).toHaveBeenCalled());
       expect(jest.mocked(camera.turnCameraOn).mock.calls).toEqual(on ? [[mockRoom, 'user']] : []);
       expect(screen.getByTestId('camera-toggle-container')).toHaveStyle({
         backgroundColor: on ? BAR_SURFACE_COLOR : DANGER,
@@ -744,6 +749,21 @@ describe('CallScreen', () => {
     expect(screen.getByTestId('camera-toggle-container')).toHaveStyle({
       backgroundColor: tokens.color.danger,
     });
+  });
+
+  // Un refus coupait l'entrée : « L'accès à la caméra et au micro est nécessaire
+  // pour rejoindre », et un seul bouton, « Quitter ». Le site laisse entrer.
+  it('entre en réunion même quand le micro est refusé, et le dit', async () => {
+    jest.spyOn(permissions, 'ensureMicrophonePermission').mockResolvedValue(false);
+
+    await renderCall();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('call-notice')).toHaveTextContent('call.microphoneUnavailable'),
+    );
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('call-error')).toBe(null);
+    expect(microphone.turnMicrophoneOn).not.toHaveBeenCalled();
   });
 
   // L'écran repartait de « Aucun » sous une image floutée au pré-join, et un
@@ -768,12 +788,11 @@ describe('CallScreen', () => {
     // défaut possible ici : la personne se croit coupée et ne l'est pas.
     await renderCall();
     await waitFor(() => expect(screen.getByTestId('mic-toggle')).toBeTruthy());
-    jest.mocked(media.setMicrophoneEnabled).mockClear();
 
     await fireEvent.press(screen.getByTestId('mic-toggle'));
 
     await waitFor(() => {
-      expect(media.setMicrophoneEnabled).toHaveBeenCalledWith(mockRoom, false);
+      expect(microphone.turnMicrophoneOff).toHaveBeenCalledWith(mockRoom);
     });
     // Et la bascule ne raccroche pas au passage : le plan faisait dépendre
     // l'effet de connexion de `micOn`, ce qui déclenchait son nettoyage — donc

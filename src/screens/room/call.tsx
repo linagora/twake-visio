@@ -40,7 +40,7 @@ import type { ParticipantView, Tile } from 'src/call/layout';
 import { createRoomViewStore } from 'src/call/participants';
 import {
   ensureBluetoothPermission,
-  ensureMediaPermissions,
+  ensureMicrophonePermission,
   ensureNotificationPermission,
 } from 'src/call/permissions';
 import type { ReactionKey } from 'src/call/reactions';
@@ -65,7 +65,7 @@ import { LeaveSheet } from 'src/screens/room/leaveSheet';
 import { RaisedHandsBanner } from 'src/screens/room/raisedHandsBanner';
 import { ReactionOverlay } from 'src/screens/room/reactionOverlay';
 import { RecordingIndicator } from 'src/screens/room/recordingIndicator';
-import { useCallDevices } from 'src/screens/room/useCallDevices';
+import { useCallDevices, type DeviceNotice } from 'src/screens/room/useCallDevices';
 import { WaitingBanner } from 'src/screens/room/waitingBanner';
 import { rememberVisitEnd } from 'src/rooms/journal';
 import { getRoomLabel } from 'src/rooms/titles';
@@ -85,8 +85,7 @@ type MessageKey =
   | 'call.ended'
   | 'call.removed'
   | 'call.joinedElsewhere'
-  | 'call.permissionsDenied'
-  | 'call.cameraUnavailable'
+  | DeviceNotice
   | 'call.deviceSwitchFailed'
   | 'call.handFailed'
   | 'chat.sendFailed'
@@ -364,8 +363,7 @@ export function CallScreen(): React.ReactElement {
 
   // Le micro, la caméra, le son : une seule famille pour les messages.
   const postDeviceNotice = useCallback(
-    (key: 'call.cameraUnavailable' | 'call.deviceSwitchFailed' | null): void =>
-      postNotice('device', key),
+    (key: DeviceNotice | 'call.deviceSwitchFailed' | null): void => postNotice('device', key),
     [postNotice],
   );
 
@@ -737,21 +735,14 @@ export function CallScreen(): React.ReactElement {
         // connexion LiveKit ci-dessous.
         setAccess(stashed);
 
-        // Le manifeste déclare caméra et micro, mais Android exige de les
-        // demander à l'exécution. Sans cette demande ils restent refusés, rien
-        // n'est publié, et la négociation WebRTC expire sur un message qui ne
-        // nomme pas sa cause — mesuré sur appareil. On demande avant d'ouvrir
-        // le transport, pour que le refus se lise au lieu de se deviner.
-        if (!(await ensureMediaPermissions())) {
-          if (!cancelled) setFailure('call.permissionsDenied');
-          return;
-        }
+        // Un refus n'empêche pas d'entrer : on écoute, et le bouton du micro dit
+        // « coupé ».
+        const isMicAllowed = await ensureMicrophonePermission();
         if (cancelled) return;
 
-        // Résultat ignoré à dessein : contrairement à la caméra et au micro, un
-        // refus Bluetooth ne doit JAMAIS bloquer l'entrée en séance — il prive
-        // seulement le menu de sortie audio d'une entrée (`listAudioOutputs`),
-        // et la séance se tient au haut-parleur. Demandée ICI, avant
+        // Résultat ignoré à dessein : un refus Bluetooth prive seulement le menu
+        // de sortie audio d'une entrée (`listAudioOutputs`), et la séance se
+        // tient au haut-parleur. Demandée ICI, avant
         // `connect()`, pour qu'`AudioSession.startAudioSession()`
         // (`src/call/connection.ts`) la voie déjà tranchée à son activation
         // plutôt qu'à une énumération ultérieure.
@@ -775,7 +766,7 @@ export function CallScreen(): React.ReactElement {
 
         // Le choix du pré-écran, ou à défaut les Réglages : entrer micro ouvert
         // quand la personne l'avait coupé la ferait parler sans le savoir.
-        await openAtEntry();
+        await openAtEntry(isMicAllowed);
       })
       .catch(() => {
         if (!cancelled) setFailure('error.network');
