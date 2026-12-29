@@ -1,5 +1,5 @@
 import { permissions } from '@livekit/react-native-webrtc';
-import { ConnectionState, Track, type Room } from 'livekit-client';
+import { ConnectionState, Track, TrackEvent, type Room } from 'livekit-client';
 
 import { applyEffect } from 'src/call/backgroundEffect';
 import { restartCamera, turnCameraOff, turnCameraOn } from 'src/call/camera';
@@ -37,29 +37,58 @@ const { createCameraTrack } = (
 ).requireOptionalNativeModule();
 const request = permissions.request as unknown as jest.Mock;
 
-type Sent = { readonly track: { stopped: boolean; stop: () => void }; isMuted: boolean };
+type Image = { readonly stopped: boolean; readonly stop: () => void };
+type Sent = { track: Image; isMuted: boolean };
+
+type Meeting = {
+  readonly room: Room;
+  readonly sent: () => Sent | undefined;
+  readonly ordinary: jest.Mock;
+  readonly negotiated: jest.Mock;
+  readonly replaceTrack: jest.Mock;
+  readonly notified: jest.Mock;
+};
 
 // Une séance réduite à ce qu'elle ENVOIE : `sent` est l'image que voient les
-// autres, `ordinary` le chemin de LiveKit, sans effet.
-function openMeeting(): { room: Room; sent: () => Sent | undefined; ordinary: jest.Mock } {
+// autres, `ordinary` le chemin de LiveKit, sans effet. `negotiated` compte ce qui
+// se négocie avec le serveur : une publication, un retrait, jamais un échange.
+function openMeeting(): Meeting {
   let current: Sent | undefined;
   const ordinary = jest.fn(async () => undefined);
+  const negotiated = jest.fn();
+  const notified = jest.fn();
+  const replaceTrack = jest.fn(async (image: Image) => {
+    if (current !== undefined) current.track = image;
+  });
+  // La piste de LiveKit : la même tant que dure la publication, d'image en image.
+  const published = {
+    get isMuted() {
+      return current?.isMuted;
+    },
+    get mediaStreamTrack() {
+      return current?.track;
+    },
+    emit: (event: TrackEvent) => notified(event, current?.track),
+    replaceTrack,
+  };
   const room = {
     state: ConnectionState.Connected,
     localParticipant: {
       getTrackPublication: (source: Track.Source) =>
-        source === Track.Source.Camera ? current : undefined,
-      publishTrack: async (track: Sent['track']) => {
+        source === Track.Source.Camera && current !== undefined ? { track: published } : undefined,
+      publishTrack: async (track: Image) => {
+        negotiated('publish');
         current = { track, isMuted: false };
       },
-      unpublishTrack: async (track: Sent['track'], stopOnUnpublish: boolean) => {
-        if (stopOnUnpublish) track.stop();
+      unpublishTrack: async (_track: unknown, stopOnUnpublish: boolean) => {
+        negotiated('unpublish');
+        if (stopOnUnpublish) current?.track.stop();
         current = undefined;
       },
       setCameraEnabled: ordinary,
     },
   } as unknown as Room;
-  return { ordinary, room, sent: () => current };
+  return { negotiated, notified, ordinary, replaceTrack, room, sent: () => current };
 }
 
 const lenses = (): unknown[] => createCameraTrack.mock.calls.map((call) => call[3]);
@@ -220,6 +249,89 @@ describe("reprendre la caméra au retour d'arrière-plan", () => {
     expect(sent()?.track.stopped).toBe(false);
     expect(lenses()).toEqual(['environment', 'environment']);
     expect(ordinary).not.toHaveBeenCalled();
+  });
+
+  // Mesuré sur Android : la liaison se rétablit au même instant. Une piste
+  // republiée la faisait repartir de zéro, et la réunion se terminait parfois.
+  it('ne négocie rien avec le serveur', async () => {
+    const { room, negotiated } = openMeeting();
+    await turnCameraOn(room, 'user');
+    negotiated.mockClear();
+
+    await restartCamera(room, 'user');
+
+    expect(negotiated).not.toHaveBeenCalled();
+  });
+
+  // LiveKit n'annonce pas un échange d'image, et notre tuile resterait figée.
+  it('fait redessiner notre propre image', async () => {
+    const { room, notified, sent } = openMeeting();
+    await turnCameraOn(room, 'user');
+
+    await restartCamera(room, 'user');
+
+    expect(notified.mock.calls).toEqual([[TrackEvent.Restarted, sent()?.track]]);
+  });
+
+  it("ferme l'objectif avant d'en rouvrir un", async () => {
+    const { room, sent } = openMeeting();
+    await turnCameraOn(room, 'user');
+    const before = sent()?.track;
+    let wasClosed: boolean | undefined;
+    createCameraTrack.mockImplementation(async () => {
+      wasClosed = before?.stopped;
+      return { id: 'piste', deviceId: 'cam' };
+    });
+
+    await restartCamera(room, 'user');
+
+    expect(wasClosed).toBe(true);
+  });
+
+  it("publie de nouveau quand l'image ne peut pas être échangée", async () => {
+    const { room, replaceTrack, sent } = openMeeting();
+    await turnCameraOn(room, 'user');
+    replaceTrack.mockRejectedValue(new Error('refusée'));
+
+    await restartCamera(room, 'user');
+
+    expect(mockOpened.map(({ stopped }) => stopped)).toEqual([true, true, false]);
+    expect(sent()?.track).toBe(mockOpened[2]);
+  });
+
+  it("ne rouvre pas l'objectif quand on a quitté la réunion entre-temps", async () => {
+    const { room, replaceTrack } = openMeeting();
+    await turnCameraOn(room, 'user');
+    replaceTrack.mockImplementation(async () => {
+      (room as { state: ConnectionState }).state = ConnectionState.Disconnected;
+      throw new Error('plus publiée');
+    });
+
+    await restartCamera(room, 'user');
+
+    expect(mockOpened.map(({ stopped }) => stopped)).toEqual([true, true]);
+  });
+
+  it('échoue plutôt que de revenir sans le flou choisi', async () => {
+    const { room, ordinary } = openMeeting();
+    applyEffect({ kind: 'blur' });
+    await turnCameraOn(room, 'user');
+    createCameraTrack.mockRejectedValue(new Error('natif en échec'));
+
+    await expect(restartCamera(room, 'user')).rejects.toThrow();
+
+    expect(ordinary).not.toHaveBeenCalled();
+  });
+
+  it("échoue quand l'accès a été retiré entre-temps", async () => {
+    const { room, sent } = openMeeting();
+    applyEffect({ kind: 'blur' });
+    await turnCameraOn(room, 'user');
+    request.mockResolvedValue(false);
+
+    await expect(restartCamera(room, 'user')).rejects.toThrow();
+
+    expect(sent()).toBe(undefined);
   });
 
   it('laisse coupée une caméra coupée', async () => {

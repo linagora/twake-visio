@@ -1,7 +1,11 @@
-import { ConnectionState, Track, type Room } from 'livekit-client';
+import { ConnectionState, Track, TrackEvent, type LocalTrack, type Room } from 'livekit-client';
 
 import { orGiveUp, requestAccess } from 'src/call/access';
-import { publishEffectCamera, readEffect } from 'src/call/backgroundEffect';
+import {
+  createEffectCameraTrack,
+  publishEffectCamera,
+  readEffect,
+} from 'src/call/backgroundEffect';
 import type { FacingMode } from 'src/call/media';
 
 // La caméra de la séance, et le SEUL chemin pour l'allumer : la piste à effet.
@@ -61,12 +65,38 @@ export function turnCameraOff(room: Room): Promise<void> {
   return enqueue(room, () => unpublishCamera(room));
 }
 
+// Met une image neuve dans la piste publiée. Rend `false` quand la caméra à effet
+// n'existe pas.
+//
+// Rien ne se négocie avec le serveur, et c'est le but. Android suspend les
+// minuteries en arrière-plan : au retour, LiveKit croit la liaison coupée et la
+// rétablit. Une piste republiée à cet instant l'en empêchait. Mesuré, tout
+// repartait de zéro, et la réunion s'affichait parfois « terminée ».
+async function renewImage(track: LocalTrack, facing: FacingMode): Promise<boolean> {
+  // Avant d'ouvrir : deux objectifs ouverts se disputent le capteur.
+  track.mediaStreamTrack.stop();
+  const image = await createEffectCameraTrack(facing);
+  if (image === null) return false;
+  try {
+    await orGiveUp(track.replaceTrack(image as never, true));
+  } catch (error) {
+    // Personne d'autre ne connaît cette image.
+    image.stop();
+    throw error;
+  }
+  // `replaceTrack` ne le dit à personne, et notre propre tuile resterait figée.
+  track.emit(TrackEvent.Restarted, track);
+  return true;
+}
+
 // Reprend la caméra que le système a retirée. Rien si elle est coupée, par la
 // personne ou par un organisateur : la reprise rejoue l'état voulu.
 export function restartCamera(room: Room, facing: FacingMode): Promise<void> {
   return enqueue(room, async () => {
-    const publication = room.localParticipant.getTrackPublication(Track.Source.Camera);
-    if (publication === undefined || publication.isMuted) return;
+    const track = room.localParticipant.getTrackPublication(Track.Source.Camera)?.track;
+    if (track === undefined || track.isMuted) return;
+    const isRenewed = await renewImage(track, facing).catch(() => false);
+    if (isRenewed || room.state === ConnectionState.Disconnected) return;
     await publishCamera(room, facing);
   });
 }
