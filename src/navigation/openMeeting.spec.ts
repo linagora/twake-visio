@@ -1,7 +1,7 @@
 import * as accounts from 'src/auth/accounts';
 import * as guest from 'src/auth/guest';
 import { DEFAULT_SERVER_URL } from 'src/constants';
-import { openDeepLink, resolveDeepLink } from 'src/navigation/openMeeting';
+import { redirectSystemPath, resolveDeepLink } from 'src/navigation/openMeeting';
 
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
 
@@ -79,8 +79,8 @@ describe('resolveDeepLink', () => {
   });
 });
 
-describe('openDeepLink', () => {
-  const push = jest.fn();
+describe('redirectSystemPath', () => {
+  const MEETING = 'https://meet.linagora.com/abc-defg-hij';
   let startGuest: jest.SpyInstance;
 
   function signInOn(serverUrl: string | null): void {
@@ -91,51 +91,46 @@ describe('openDeepLink', () => {
 
   beforeEach(() => {
     jest.restoreAllMocks();
-    push.mockClear();
     browser.openBrowserAsync.mockClear();
     startGuest = jest.spyOn(guest, 'startGuestSession').mockImplementation(() => undefined);
   });
 
-  it('entre avec le compte connecté', () => {
+  it('mène à l’entrée de la réunion, avec le compte connecté', () => {
     signInOn(LINAGORA);
 
-    openDeepLink('https://visio.twake.app/abc-defg-hij', push);
-
-    expect(push).toHaveBeenCalledWith('/room/abc-defg-hij/prejoin');
+    expect(redirectSystemPath({ path: MEETING, initial: true })).toBe('/room/abc-defg-hij/prejoin');
     expect(startGuest).not.toHaveBeenCalled();
     expect(browser.openBrowserAsync).not.toHaveBeenCalled();
   });
 
-  // Dans cet ordre : l'écran suivant interroge le serveur dès son montage.
-  it('ouvre la session invité AVANT de naviguer', () => {
+  it('ouvre d’abord la session invité quand personne n’est connecté', () => {
     signInOn(null);
 
-    openDeepLink('https://meet.linagora.com/abc-defg-hij', push);
-
+    expect(redirectSystemPath({ path: MEETING, initial: true })).toBe('/room/abc-defg-hij/prejoin');
     expect(startGuest).toHaveBeenCalledWith('https://meet.linagora.com');
-    expect(push).toHaveBeenCalledWith('/room/abc-defg-hij/prejoin');
-    expect(startGuest.mock.invocationCallOrder[0]).toBeLessThan(
-      push.mock.invocationCallOrder[0] ?? 0,
-    );
   });
 
-  it('ouvre le navigateur, et lui seul, pour une réunion d’une autre instance', () => {
+  // Application fermée, il faut bien un écran derrière le navigateur.
+  it.each([
+    { initial: true, stays: '/' },
+    { initial: false, stays: null },
+  ])('confie au navigateur la réunion d’une autre instance ($initial)', ({ initial, stays }) => {
     signInOn(ELSEWHERE);
 
-    openDeepLink('https://meet.linagora.com/abc-defg-hij', push);
-
-    expect(browser.openBrowserAsync).toHaveBeenCalledWith('https://meet.linagora.com/abc-defg-hij');
-    expect(push).not.toHaveBeenCalled();
+    expect(redirectSystemPath({ path: MEETING, initial })).toBe(stays);
+    expect(browser.openBrowserAsync).toHaveBeenCalledWith(MEETING);
     expect(startGuest).not.toHaveBeenCalled();
   });
 
-  it('ignore un lien qui n’est pas une réunion', () => {
-    signInOn(null);
+  // Le retour de la connexion arrive par ce même chemin, avec son code.
+  it.each(['twakevisio://callback?code=1&state=2', 'https://meet.linagora.com/', '/'])(
+    'ne touche pas à ce qui n’est pas une réunion : %s',
+    (path) => {
+      signInOn(null);
 
-    openDeepLink('https://meet.linagora.com/', push);
-
-    expect(push).not.toHaveBeenCalled();
-    expect(startGuest).not.toHaveBeenCalled();
-    expect(browser.openBrowserAsync).not.toHaveBeenCalled();
-  });
+      expect(redirectSystemPath({ path, initial: true })).toBe(path);
+      expect(startGuest).not.toHaveBeenCalled();
+      expect(browser.openBrowserAsync).not.toHaveBeenCalled();
+    },
+  );
 });
