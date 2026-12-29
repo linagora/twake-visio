@@ -1,4 +1,4 @@
-import { authedFetch, livekitFetch } from 'src/api/client';
+import { authedFetch } from 'src/api/client';
 import type { ApiResult } from 'src/api/types';
 import type { Account } from 'src/auth/accounts';
 
@@ -58,44 +58,26 @@ export async function answerEntry(
   );
 }
 
-// La seule des quatre actions qui ne passe PAS par le porteur OIDC, et la
-// seule qui exige un second champ. Les deux ont été mesurés sur une instance
-// réelle, pas lus dans une documentation :
+// La session du compte, comme les trois autres, et jamais le jeton de salle que
+// cette route accepte aussi. `CanMuteParticipant` (`core/api/permissions.py` du
+// fork LinTO de Meet) laisse toujours passer la session d'un administrateur ou
+// d'un propriétaire. Derrière un jeton de salle, elle ne regarde pas le rôle :
+// seul compte le réglage `everyone_can_mute` du salon, et un administrateur y
+// est refusé dès qu'il vaut `false`.
 //
-// 1. Sondage des routes sans jeton — `remove-participant/`, `enter/`,
-//    `waiting-participants/` et `update-participant/` répondent 401, mais
-//    `mute-participant/` répond 404 `{"detail":"No Room matches the given
-//    query."}` : elle résout l'objet AVANT d'authentifier, parce que sa pile
-//    d'authentification n'est pas la même (`LiveKitTokenAuthentication` en
-//    tête, cf. `viewsets.py` de suitenumerique/meet). Une route inventée rend,
-//    elle, la page HTML de Django — c'est le CORPS qui distingue les deux 404,
-//    jamais le statut.
-// 2. Avec le porteur OIDC, l'appel rendait **403** sur un salon dont
-//    `is_administrable` valait pourtant `true` — établi en constatant qu'une
-//    EXPULSION, gardée par `HasPrivilegesOnRoom` seule, réussissait au même
-//    instant sur le même salon avec le même compte. Les droits étaient donc
-//    bons ; c'est le justificatif qui ne l'était pas.
-//
-// `CanMuteParticipant` accepte le jeton LiveKit dès lors qu'il est émis pour
-// CE salon (`request.auth.video.room == str(obj.id)`) — celui-là même qui a
-// servi à rejoindre la séance. Réserve assumée : sur un salon configuré
-// `everyone_can_mute: false`, ce chemin refuse là où le porteur OIDC d'un
-// administrateur passerait sur `main`. Le porteur OIDC ne marchant pas sur
-// l'instance mesurée, il n'existe aucun justificatif correct dans les deux cas
-// à la fois ; on prend celui qui fonctionne, et le défaut du serveur est
-// `everyone_can_mute: true`.
+// Une instance v1.24 refusait la session ici, d'où un premier choix inverse.
+// Elle n'a pas `join/`, donc l'application ne l'accepte plus.
 //
 // `track_sid` vient de `ParticipantView.micTrackSid`. Sans lui,
-// `MuteParticipantSerializer` refuse la requête — un 400 que le 403 masquait.
+// `MuteParticipantSerializer` refuse la requête par un 400.
 export async function muteParticipant(
-  serverUrl: string,
-  livekitToken: string,
+  account: Account,
   roomId: string,
   identity: string,
   trackSid: string,
 ): Promise<ApiResult<void>> {
   return toVoid(
-    await livekitFetch(serverUrl, livekitToken, roomId, 'mute-participant', {
+    await post(account, roomId, 'mute-participant', {
       participant_identity: identity,
       track_sid: trackSid,
     }),

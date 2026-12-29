@@ -26,7 +26,10 @@ export async function toggleHand(
       headers: {
         accept: 'application/json',
         'content-type': 'application/json',
-        // Le schéma du jeton de salle, et pourquoi pas `Bearer` : voir `livekitFetch`.
+        // Jamais `Bearer` : `LiveKitTokenAuthentication`, la seule
+        // authentification de cette route (`core/authentication/livekit.py` du
+        // fork LinTO), ne reconnaît que ce schéma. Aucun repli, même contre un
+        // serveur plus ancien.
         authorization: `${LIVEKIT_AUTH_SCHEME} ${livekitToken}`,
       },
       body: JSON.stringify({ raised }),
