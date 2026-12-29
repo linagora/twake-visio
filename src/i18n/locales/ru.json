@@ -212,5 +212,12 @@
   "join.pasteHelpWithServer": "Вставьте полученную ссылку — сервер и код заполнятся сами.",
   "join.or": "или",
   "join.otherServer": "Другой сервер?",
-  "prejoin.acceptTerms": "Присоединяясь, вы принимаете условия использования"
+  "prejoin.acceptTerms": "Присоединяясь, вы принимаете условия использования",
+  "participants.hide": "Скрыть для меня",
+  "participants.unhide": "Показать снова",
+  "participants.hidden": "Вы скрываете этого участника",
+  "participants.report": "Пожаловаться",
+  "report.subject": "Twake Visio: жалоба на участника",
+  "report.body": "Участник: {{name}}\nВстреча: {{meeting}}\nИдентификатор: {{id}}\n\nЧто произошло:\n",
+  "report.noMailApp": "Почтовое приложение не найдено. Напишите на support@twake.app"
 }

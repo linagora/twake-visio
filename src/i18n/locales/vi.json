@@ -212,5 +212,12 @@
   "join.pasteHelpWithServer": "Dán liên kết bạn nhận được — máy chủ và mã sẽ tự điền.",
   "join.or": "hoặc",
   "join.otherServer": "Máy chủ khác?",
-  "prejoin.acceptTerms": "Khi tham gia, bạn chấp nhận điều khoản sử dụng"
+  "prejoin.acceptTerms": "Khi tham gia, bạn chấp nhận điều khoản sử dụng",
+  "participants.hide": "Ẩn đối với tôi",
+  "participants.unhide": "Hiện lại",
+  "participants.hidden": "Bạn đang ẩn người này",
+  "participants.report": "Báo cáo",
+  "report.subject": "Twake Visio: báo cáo người tham gia",
+  "report.body": "Người tham gia: {{name}}\nCuộc họp: {{meeting}}\nMã tham chiếu: {{id}}\n\nChuyện gì đã xảy ra:\n",
+  "report.noMailApp": "Không có ứng dụng email. Hãy viết tới support@twake.app"
 }

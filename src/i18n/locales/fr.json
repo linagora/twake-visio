@@ -212,5 +212,12 @@
   "join.pasteHelpWithServer": "Collez le lien reçu : le serveur et le code se remplissent tout seuls.",
   "join.or": "ou",
   "join.otherServer": "Autre serveur ?",
-  "prejoin.acceptTerms": "En rejoignant, vous acceptez les conditions d'utilisation"
+  "prejoin.acceptTerms": "En rejoignant, vous acceptez les conditions d'utilisation",
+  "participants.hide": "Masquer pour moi",
+  "participants.unhide": "Afficher de nouveau",
+  "participants.hidden": "Vous masquez cette personne",
+  "participants.report": "Signaler",
+  "report.subject": "Twake Visio : signaler un participant",
+  "report.body": "Participant : {{name}}\nRéunion : {{meeting}}\nRéférence : {{id}}\n\nCe qui s'est passé :\n",
+  "report.noMailApp": "Aucune application de messagerie. Écrivez à support@twake.app"
 }

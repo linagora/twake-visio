@@ -66,6 +66,14 @@ const view = (
   ...overrides,
 });
 
+// Masquer et signaler, que la plupart de ces tests ne regardent pas : ceux qui
+// les observent surchargent la prop qu'ils visent.
+const OWN_ACTIONS = {
+  hidden: new Set<string>(),
+  onToggleHidden: jest.fn(),
+  onReport: jest.fn(),
+};
+
 // `getAllByTestId` rend un tableau ; `noUncheckedIndexedAccess` refuse d'y
 // indexer sans preuve que l'élément existe. Ce garde-fou vaut mieux qu'une
 // assertion `!` : un index hors-limite le dit au lieu de mentir sur le type.
@@ -80,6 +88,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada'), view('PA_2', 'Bob')]}
           canModerate={false}
           onMute={jest.fn()}
@@ -92,10 +101,11 @@ describe('ParticipantsPanel', () => {
     expect(screen.getAllByTestId('participant-row')).toHaveLength(2);
   });
 
-  it("n'offre aucune action sans droit de modérer", async () => {
+  it("n'offre que de masquer et de signaler sans droit de modérer", async () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate={false}
           onMute={jest.fn()}
@@ -104,7 +114,10 @@ describe('ParticipantsPanel', () => {
         />,
       ),
     );
+    await openActions();
 
+    expect(screen.getByTestId('participant-hide')).toBeTruthy();
+    expect(screen.getByTestId('participant-report')).toBeTruthy();
     // Le serveur refuserait de toute façon : proposer un geste voué à échouer
     // se lit comme une panne de l'application.
     expect(screen.queryByTestId('participant-mute')).toBe(null);
@@ -118,6 +131,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate
           onMute={onMute}
@@ -138,6 +152,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate
           onMute={jest.fn()}
@@ -158,6 +173,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate
           onMute={jest.fn()}
@@ -176,6 +192,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada', true)]}
           canModerate
           onMute={jest.fn()}
@@ -203,6 +220,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada'), view('PA_2', 'Bob')]}
           canModerate
           onMute={onMute}
@@ -233,6 +251,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada', false, null)]}
           canModerate
           onMute={jest.fn()}
@@ -254,6 +273,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[
             view('PA_1', 'Ada', false, 'TR_1', { hasAccount: false }),
             view('PA_2', 'Bob'),
@@ -282,6 +302,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada', false, 'TR_1', { role: 'administrator' })]}
           canModerate
           onMute={jest.fn()}
@@ -305,6 +326,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada', false, 'TR_1', { role: 'owner' })]}
           canModerate
           onMute={jest.fn()}
@@ -321,21 +343,57 @@ describe('ParticipantsPanel', () => {
     expect(screen.queryByTestId('participant-demote')).toBe(null);
   });
 
-  it("n'offre aucune cible quand il n'y a rien à proposer", async () => {
-    // Un propriétaire qui ne publie aucun micro : la feuille s'ouvrirait vide.
+  it('masque la personne de sa propre ligne, et propose de l’afficher à nouveau', async () => {
+    const onToggleHidden = jest.fn();
     await render(
       withPaper(
         <ParticipantsPanel
-          participants={[view('PA_1', 'Ada', false, null, { role: 'owner' })]}
-          canModerate
+          {...OWN_ACTIONS}
+          participants={[view('PA_1', 'Ada'), view('PA_2', 'Bob')]}
+          hidden={new Set(['PA_2'])}
+          canModerate={false}
           onMute={jest.fn()}
           onRemove={jest.fn()}
           onRole={jest.fn()}
+          onToggleHidden={onToggleHidden}
         />,
       ),
     );
 
-    expect(screen.queryByTestId('participant-actions')).toBe(null);
+    await openActions(0);
+    expect(screen.getByTestId('participant-hide-title')).toHaveTextContent('participants.hide');
+    await fireEvent.press(screen.getByTestId('participant-hide'));
+    expect(onToggleHidden).toHaveBeenLastCalledWith('PA_1');
+
+    await openActions(1);
+    expect(screen.getByTestId('participant-hide-title')).toHaveTextContent('participants.unhide');
+    await fireEvent.press(screen.getByTestId('participant-hide'));
+    expect(onToggleHidden).toHaveBeenLastCalledWith('PA_2');
+  });
+
+  it('signale par l’identité et par le nom affiché, repli compris', async () => {
+    const onReport = jest.fn();
+    await render(
+      withPaper(
+        <ParticipantsPanel
+          {...OWN_ACTIONS}
+          participants={[view('PA_1', 'Ada'), view('PA_2', '')]}
+          canModerate={false}
+          onMute={jest.fn()}
+          onRemove={jest.fn()}
+          onRole={jest.fn()}
+          onReport={onReport}
+        />,
+      ),
+    );
+
+    await openActions(0);
+    await fireEvent.press(screen.getByTestId('participant-report'));
+    expect(onReport).toHaveBeenLastCalledWith('PA_1', 'Ada');
+
+    await openActions(1);
+    await fireEvent.press(screen.getByTestId('participant-report'));
+    expect(onReport).toHaveBeenLastCalledWith('PA_2', 'call.unnamedParticipant');
   });
 
   it('ne pose jamais les trois actions sur la ligne elle-même', async () => {
@@ -352,6 +410,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate
           onMute={jest.fn()}
@@ -374,6 +433,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada'), view('PA_2', 'Bob')]}
           canModerate
           onMute={jest.fn()}
@@ -387,36 +447,41 @@ describe('ParticipantsPanel', () => {
     expect(screen.getByTestId('participant-sheet-title')).toHaveTextContent('Bob');
   });
 
-  it.each([['participant-mute'], ['participant-remove'], ['participant-promote']])(
-    'referme la feuille après %s, en plus de déclencher l’action',
-    async (testID) => {
-      // Le corps de chaque rappel a DEUX instructions. Les tests ci-dessus
-      // n'observent que la seconde ; celui-ci n'observe que la première. Sans
-      // lui, `setSheetVisible(false)` peut disparaître des trois sans qu'aucun
-      // test ne rougisse — le trou exact que le lot des panneaux a livré.
-      await render(
-        withPaper(
-          <ParticipantsPanel
-            participants={[view('PA_1', 'Ada')]}
-            canModerate
-            onMute={jest.fn()}
-            onRemove={jest.fn()}
-            onRole={jest.fn()}
-          />,
-        ),
-      );
-      await openActions();
+  it.each([
+    ['participant-mute'],
+    ['participant-remove'],
+    ['participant-promote'],
+    ['participant-hide'],
+    ['participant-report'],
+  ])('referme la feuille après %s, en plus de déclencher l’action', async (testID) => {
+    // Le corps de chaque rappel a DEUX instructions. Les tests ci-dessus
+    // n'observent que la seconde ; celui-ci n'observe que la première. Sans
+    // lui, `setSheetVisible(false)` peut disparaître de l'un d'eux sans qu'aucun
+    // test ne rougisse — le trou exact que le lot des panneaux a livré.
+    await render(
+      withPaper(
+        <ParticipantsPanel
+          {...OWN_ACTIONS}
+          participants={[view('PA_1', 'Ada')]}
+          canModerate
+          onMute={jest.fn()}
+          onRemove={jest.fn()}
+          onRole={jest.fn()}
+        />,
+      ),
+    );
+    await openActions();
 
-      await fireEvent.press(screen.getByTestId(testID));
+    await fireEvent.press(screen.getByTestId(testID));
 
-      await waitFor(() => expect(screen.queryByTestId('participant-mute')).toBe(null));
-    },
-  );
+    await waitFor(() => expect(screen.queryByTestId('participant-mute')).toBe(null));
+  });
 
   it('referme la feuille après avoir retiré le rôle, en plus de le retirer', async () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada', false, 'TR_1', { role: 'administrator' })]}
           canModerate
           onMute={jest.fn()}
@@ -432,26 +497,11 @@ describe('ParticipantsPanel', () => {
     await waitFor(() => expect(screen.queryByTestId('participant-mute')).toBe(null));
   });
 
-  it("n'offre pas la cible d'actions sans droit de modérer", async () => {
-    await render(
-      withPaper(
-        <ParticipantsPanel
-          participants={[view('PA_1', 'Ada')]}
-          canModerate={false}
-          onMute={jest.fn()}
-          onRemove={jest.fn()}
-          onRole={jest.fn()}
-        />,
-      ),
-    );
-
-    expect(screen.queryByTestId('participant-actions')).toBe(null);
-  });
-
   it("n'offre pas la cible d'actions sur soi-même", async () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada', true)]}
           canModerate
           onMute={jest.fn()}
@@ -470,6 +520,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', '')]}
           canModerate={false}
           onMute={jest.fn()}
@@ -479,7 +530,7 @@ describe('ParticipantsPanel', () => {
       ),
     );
 
-    expect(screen.getByTestId('participant-row')).toHaveTextContent('call.unnamedParticipant');
+    expect(screen.getByText('call.unnamedParticipant')).toBeTruthy();
   });
 
   it('tronque les noms trop longs à deux lignes plutôt que de pousser les actions hors écran', async () => {
@@ -488,6 +539,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate={false}
           onMute={jest.fn()}
@@ -511,6 +563,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[]}
           canModerate={false}
           onMute={jest.fn()}
@@ -529,6 +582,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate={false}
           onMute={jest.fn()}
@@ -548,6 +602,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate
           onMute={jest.fn()}
@@ -579,6 +634,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate
           onMute={jest.fn()}
@@ -601,6 +657,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada Lovelace'), view('PA_2', 'Bob Martin')]}
           canModerate={false}
           onMute={jest.fn()}
@@ -622,6 +679,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', '')]}
           canModerate={false}
           onMute={jest.fn()}
@@ -638,6 +696,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada')]}
           canModerate={false}
           onMute={jest.fn()}
@@ -665,6 +724,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada', false, null), view('PA_2', 'Bob')]}
           canModerate={false}
           onMute={jest.fn()}
@@ -687,6 +747,7 @@ describe('ParticipantsPanel', () => {
     await render(
       withPaper(
         <ParticipantsPanel
+          {...OWN_ACTIONS}
           participants={[view('PA_1', 'Ada', false, null)]}
           canModerate={false}
           onMute={jest.fn()}
@@ -697,5 +758,27 @@ describe('ParticipantsPanel', () => {
     );
 
     expect(screen.getByTestId('participant-mic-off')).toHaveStyle({ color: MIC_OFF_COLOR });
+  });
+
+  it('rappelle qu’on masque une personne, à la place de l’état de son micro', async () => {
+    // Ni Ada ni Bob ne publient de micro : seul le masquage les distingue.
+    await render(
+      withPaper(
+        <ParticipantsPanel
+          {...OWN_ACTIONS}
+          participants={[view('PA_1', 'Ada', false, null), view('PA_2', 'Bob', false, null)]}
+          hidden={new Set(['PA_1'])}
+          canModerate={false}
+          onMute={jest.fn()}
+          onRemove={jest.fn()}
+          onRole={jest.fn()}
+        />,
+      ),
+    );
+
+    expect(screen.getAllByTestId('participant-mic-off')).toHaveLength(1);
+    expect(screen.getAllByTestId('participant-hidden')).toHaveLength(1);
+    expect(screen.getByTestId('participant-hidden')).toHaveTextContent('participants.hidden');
+    expect(screen.getByTestId('participant-hidden')).toHaveStyle({ color: tokens.color.textDark });
   });
 });
