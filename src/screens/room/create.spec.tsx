@@ -8,8 +8,11 @@ import { findRoomTitle, forgetRoomTitle } from 'src/rooms/titles';
 import type { Account } from 'src/auth/accounts';
 import { CreateRoomScreen } from './create';
 
+const mockDismissTo = jest.fn();
 const mockReplace = jest.fn();
-jest.mock('expo-router', () => ({ useRouter: () => ({ replace: mockReplace }) }));
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ dismissTo: mockDismissTo, replace: mockReplace }),
+}));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -245,6 +248,6 @@ describe('CreateRoomScreen, intitulé lisible', () => {
 
     await fireEvent.press(screen.getByTestId('create-header-back'));
 
-    expect(mockReplace).toHaveBeenCalledWith('/home');
+    expect(mockDismissTo).toHaveBeenCalledWith('/home');
   });
 });

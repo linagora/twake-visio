@@ -1,10 +1,20 @@
-import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { act, renderHook, waitFor, type RenderHookResult } from '@testing-library/react-native';
 
 import * as accounts from 'src/auth/accounts';
 import * as session from 'src/auth/session';
 import type { CalendarEvent } from 'src/calendar/ics';
 import * as sideService from 'src/calendar/sideService';
 import { useUpcomingMeetings, type UpcomingState } from 'src/calendar/useUpcoming';
+
+// L'accueil est-il au premier plan ? Un nouveau rendu rejoue le passage.
+let mockIsFocused = true;
+jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => (() => void) | undefined) => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    const isFocused = mockIsFocused;
+    useEffect(() => (isFocused ? effect() : undefined), [effect, isFocused]);
+  },
+}));
 
 // Espionné par le namespace, et non par `require` : ce sont NOS modules, donc
 // `__esModule` est vrai et `jest.spyOn` atteint bien la liaison que voit le
@@ -46,6 +56,7 @@ function httpError(status: number): Error {
 describe('useUpcomingMeetings', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    mockIsFocused = true;
     jest.spyOn(accounts, 'getActiveAccount').mockReturnValue(ACCOUNT as never);
     jest.spyOn(session, 'getAccessToken').mockResolvedValue({ ok: true, token: 'jeton-cache' });
     jest.spyOn(session, 'forceRefresh').mockResolvedValue({ ok: true, token: 'jeton-neuf' });
@@ -138,7 +149,7 @@ describe('useUpcomingMeetings', () => {
       jest.useRealTimers();
     });
 
-    async function settled(): Promise<{ readonly result: { current: UpcomingState } }> {
+    async function settled(): Promise<RenderHookResult<UpcomingState, undefined>> {
       const view = await renderHook(() => useUpcomingMeetings());
       // Le chargement initial est une chaîne de promesses : sans ce tour de
       // boucle, l'état est encore `loading` et les avances de temps ne
@@ -184,6 +195,44 @@ describe('useUpcomingMeetings', () => {
         jest.advanceTimersByTime(1000);
       });
       expect(fetchUpcoming).toHaveBeenCalledTimes(2);
+    });
+
+    // L'accueil reste monté sous une réunion : sans cet arrêt, il interrogerait
+    // l'agenda chaque minute pendant toute sa durée.
+    it('ne demande plus rien tant qu’un autre écran recouvre l’accueil', async () => {
+      const fetchUpcoming = jest.spyOn(sideService, 'fetchUpcoming').mockResolvedValue([anEvent()]);
+      const view = await settled();
+
+      mockIsFocused = false;
+      await view.rerender(undefined);
+      await act(async () => {
+        jest.advanceTimersByTime(180000);
+      });
+
+      expect(fetchUpcoming).toHaveBeenCalledTimes(1);
+    });
+
+    it('relit l’agenda dès le retour, et remet aussitôt le décompte à l’heure', async () => {
+      const fetchUpcoming = jest.spyOn(sideService, 'fetchUpcoming').mockResolvedValue([anEvent()]);
+      const view = await settled();
+      const before = view.result.current;
+      mockIsFocused = false;
+      await view.rerender(undefined);
+      await act(async () => {
+        jest.advanceTimersByTime(180000);
+      });
+
+      // Une réponse qui n'arrive pas : ce qu'on lit ensuite ne vient que de la
+      // mémoire, remise à l'heure sans attendre le réseau.
+      fetchUpcoming.mockReturnValue(new Promise(() => undefined));
+      mockIsFocused = true;
+      await view.rerender(undefined);
+
+      expect(fetchUpcoming).toHaveBeenCalledTimes(2);
+      const after = view.result.current;
+      expect(after.status === 'ready' && before.status === 'ready' && after.now - before.now).toBe(
+        180000,
+      );
     });
 
     // Le tic republie depuis une mémoire ; il ne doit pas republier une

@@ -217,12 +217,12 @@ export function CreateRoomScreen(): React.ReactElement {
   return (
     <View style={[styles.screen, { paddingBottom: insets.bottom }]}>
       {/* `app/_layout.tsx` masque l'en-tête du Stack : sans cette flèche,
-          l'écran est un cul-de-sac. Le retour est un `replace` vers l'accueil
+          l'écran est un cul-de-sac. Le retour est un `dismissTo` vers l'accueil
           plutôt qu'un `back`, comme dans `prejoin.tsx` — il vaut quelle que
           soit la pile, y compris vide. */}
       <ScreenHeader
         backLabel={t('common.back')}
-        onBackPress={() => router.replace('/home')}
+        onBackPress={() => router.dismissTo('/home')}
         testID="create-header"
         title={t('home.create')}
       />

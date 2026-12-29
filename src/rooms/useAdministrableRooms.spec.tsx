@@ -6,6 +6,16 @@ import type { ApiResult } from 'src/api/types';
 import type { Account } from 'src/auth/accounts';
 import { useAdministrableRooms } from 'src/rooms/useAdministrableRooms';
 
+// L'accueil est-il au premier plan ? Un nouveau rendu rejoue le passage.
+let mockIsFocused = true;
+jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => (() => void) | undefined) => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    const isFocused = mockIsFocused;
+    useEffect(() => (isFocused ? effect() : undefined), [effect, isFocused]);
+  },
+}));
+
 const ACCOUNT = { id: 'a', displayName: 'Ada' } as Account;
 
 const MINE: ApiResult<RoomRoles | null> = { ok: true, value: { roomId: 'r-1', members: [] } };
@@ -20,6 +30,7 @@ function answer(bySlug: Record<string, ApiResult<RoomRoles | null>>): jest.SpyIn
 
 beforeEach(() => {
   jest.restoreAllMocks();
+  mockIsFocused = true;
 });
 
 describe('useAdministrableRooms', () => {
@@ -75,6 +86,20 @@ describe('useAdministrableRooms', () => {
     await rerender({ slugs: ['mienne', 'suivante'] });
     expect(fetchRoles).toHaveBeenCalledTimes(3);
     expect([...result.current].sort()).toEqual(['mienne', 'suivante']);
+  });
+
+  it('se relit au retour de la réunion, où un rôle a pu être donné', async () => {
+    answer({ equipe: NOT_MINE });
+    const { rerender, result } = await renderHook(() => useAdministrableRooms(ACCOUNT, ['equipe']));
+    expect(result.current.size).toBe(0);
+
+    mockIsFocused = false;
+    await rerender(undefined);
+    answer({ equipe: MINE });
+    mockIsFocused = true;
+    await rerender(undefined);
+
+    expect([...result.current]).toEqual(['equipe']);
   });
 
   it("ignore la réponse d'une liste qui a changé entre-temps", async () => {

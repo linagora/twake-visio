@@ -21,7 +21,7 @@ describe('CallbackScreen', () => {
   });
 
   // L'écran est traversé, pas habité : il ne doit porter aucune commande. Une
-  // action ici entrerait en course avec le `router.replace('/home')` de signIn,
+  // action ici entrerait en course avec l'ouverture de l'accueil (`enterHome`),
   // qui s'exécute pendant que cet écran est monté.
   it('ne propose aucune action', async () => {
     await render(<CallbackScreen />);

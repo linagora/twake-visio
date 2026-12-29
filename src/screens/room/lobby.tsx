@@ -285,7 +285,7 @@ export function LobbyScreen(): React.ReactElement {
   const handleLeave = (): void => {
     const current = getVisitor();
     if (current?.kind === 'guest') endGuestSession();
-    router.replace(current?.kind === 'guest' ? '/welcome' : '/home');
+    router.dismissTo(current?.kind === 'guest' ? '/welcome' : '/home');
   };
 
   // Rien à demander ici, contrairement à la séance : on n'est pas encore entré.
@@ -417,8 +417,8 @@ export function LobbyScreen(): React.ReactElement {
       </View>
 
       {renderBody()}
-      {/* `replace` et non `back` : on arrive ici par un `replace` depuis le
-          pré-join, donc la pile est vide et `back` ne mènerait nulle part. */}
+      {/* `dismissTo` et non `back` : une réunion ouverte par un lien,
+          application fermée, n'a aucun écran dessous. */}
       <Button
         buttonColor={tokens.color.brandStrong}
         mode="contained"

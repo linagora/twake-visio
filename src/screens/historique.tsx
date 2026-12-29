@@ -1,8 +1,8 @@
 import { format, isToday, isYesterday } from 'date-fns';
 import { de, enUS, es, fr, it, ru, vi } from 'date-fns/locale';
 import type { Locale } from 'date-fns';
-import { useRouter } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -82,10 +82,11 @@ export function HistoriqueScreen(): React.ReactElement {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const [query, setQuery] = useState('');
-  // Lu une fois au montage : le journal ne change pas pendant qu'on le regarde,
-  // et le relire à chaque frappe de la recherche ferait un aller-retour MMKV
-  // par caractère.
-  const [visits] = useState<readonly MeetingVisit[]>(() => listVisits());
+  // Lu à l'arrivée sur l'onglet, qui reste monté pendant une réunion : le journal
+  // ne change pas pendant qu'on le regarde, et le relire à chaque frappe de la
+  // recherche ferait un aller-retour MMKV par caractère.
+  const [visits, setVisits] = useState<readonly MeetingVisit[]>(() => listVisits());
+  useFocusEffect(useCallback(() => setVisits(listVisits()), []));
   const shown = useMemo(() => filterVisits(visits, query), [visits, query]);
 
   const searching = query.trim().length > 0;

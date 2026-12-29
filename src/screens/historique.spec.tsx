@@ -18,8 +18,15 @@ jest.mock('react-i18next', () => ({
 // qui livre de l'ESM non transformé et que `transformIgnorePatterns` ne couvre
 // pas. La suite ne se charge pas du tout sans ce double.
 const mockPush = jest.fn();
+// L'onglet est-il au premier plan ? Un nouveau rendu rejoue le passage.
+let mockIsFocused = true;
 
 jest.mock('expo-router', () => ({
+  useFocusEffect: (effect: () => (() => void) | undefined) => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    const isFocused = mockIsFocused;
+    useEffect(() => (isFocused ? effect() : undefined), [effect, isFocused]);
+  },
   useRouter: () => ({ push: mockPush }),
 }));
 
@@ -140,6 +147,7 @@ describe('formatVisitDuration', () => {
 describe('HistoriqueScreen', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    mockIsFocused = true;
     journal.listVisits.mockReturnValue([visit('ogo-kmyy-qrl', 'Point produit', JOINED_AT)]);
     accounts.getActiveAccount.mockReturnValue({ displayName: 'Michel Maudet' });
   });
@@ -184,6 +192,19 @@ describe('HistoriqueScreen', () => {
     await render(<HistoriqueScreen />);
 
     expect(screen.getByTestId('visit-meta-a')).not.toHaveTextContent(/history\./);
+  });
+
+  // Les onglets restent montés pendant une réunion.
+  it('montre, au retour sur l’onglet, la réunion qu’on vient de quitter', async () => {
+    const view = await render(<HistoriqueScreen />);
+    mockIsFocused = false;
+    await view.rerender(<HistoriqueScreen />);
+
+    journal.listVisits.mockReturnValue([visit('neuve', 'Point hebdo', JOINED_AT)]);
+    mockIsFocused = true;
+    await view.rerender(<HistoriqueScreen />);
+
+    expect(screen.getByTestId('visit-title-neuve')).toHaveTextContent('Point hebdo');
   });
 
   it('rend une ligne par visite', async () => {

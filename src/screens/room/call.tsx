@@ -881,7 +881,9 @@ export function CallScreen(): React.ReactElement {
         // serveur de la réunion qu'on vient de quitter.
         const current = getVisitor();
         if (current?.kind === 'guest') endGuestSession();
-        router.replace(current?.kind === 'guest' ? '/welcome' : '/home');
+        // `dismissTo`, comme les autres sorties : il revient à l'accueil resté
+        // dessous. `replace` en posait un second à chaque réunion quittée.
+        router.dismissTo(current?.kind === 'guest' ? '/welcome' : '/home');
         openNext.current?.();
       });
   };

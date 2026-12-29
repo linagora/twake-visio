@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 
 import { fetchRoomRoles } from 'src/api/roomAccesses';
 import type { Account } from 'src/auth/accounts';
@@ -19,8 +20,8 @@ export function useAdministrableRooms(
   // son identité, qui doit relancer la lecture.
   const key = [...new Set(slugs)].join(' ');
 
-  useEffect(() => {
-    if (account === null || key === '') return;
+  const watch = useCallback(() => {
+    if (account === null || key === '') return undefined;
     let cancelled = false;
 
     const load = async (): Promise<void> => {
@@ -38,6 +39,10 @@ export function useAdministrableRooms(
       cancelled = true;
     };
   }, [account, key]);
+
+  // À chaque retour sur l'accueil, qui reste monté sous une réunion : un rôle a
+  // pu y être donné ou retiré.
+  useFocusEffect(watch);
 
   return administrable;
 }

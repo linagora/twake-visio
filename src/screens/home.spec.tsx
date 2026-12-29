@@ -10,9 +10,12 @@ import * as upcoming from 'src/calendar/useUpcoming';
 import { HomeScreen } from './home';
 
 const mockPush = jest.fn();
-const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ push: mockPush, replace: mockReplace }),
+  useFocusEffect: (effect: () => (() => void) | undefined) => {
+    const { useEffect } = jest.requireActual<typeof import('react')>('react');
+    useEffect(() => effect(), [effect]);
+  },
+  useRouter: () => ({ push: mockPush }),
 }));
 
 beforeEach(() => {

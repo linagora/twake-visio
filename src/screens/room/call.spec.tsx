@@ -223,6 +223,7 @@ function remoteParticipant(
 // seul un nom préfixé par `mock` peut être référencé depuis la factory. Et il ne
 // peut l'être que depuis une fermeture appelée plus tard — le corps de la
 // factory, lui, s'exécute avant l'initialisation de ces const.
+const mockDismissTo = jest.fn();
 const mockReplace = jest.fn();
 const mockConnect = jest.fn();
 const mockDisconnect = jest.fn();
@@ -401,7 +402,7 @@ let mockParams: { slug: string; camera?: string; mic?: string } = {
 // relancerait l'effet de connexion, qui dépend du routeur, au premier rendu
 // suivant : l'accès mis de côté ayant été consommé par la première exécution,
 // la seconde renverrait au pré-join une séance en train de s'ouvrir.
-const mockRouter = { replace: mockReplace };
+const mockRouter = { dismissTo: mockDismissTo, replace: mockReplace };
 // Faux quand un autre écran est posé par-dessus la séance, qui reste montée.
 let mockIsFocused = true;
 const mockNavigation = { isFocused: () => mockIsFocused };
@@ -514,6 +515,7 @@ beforeEach(() => {
   // d'un test est satisfaite par le rendu d'un autre : mesuré sur
   // `prejoin.spec.tsx`, retirer la déclaration ne rougissait alors RIEN.
   jest.mocked(jest.requireMock('expo-status-bar').StatusBar as jest.Mock).mockClear();
+  mockDismissTo.mockReset();
   mockReplace.mockReset();
   mockIsFocused = true;
   mockParams = { slug: 'reunion', camera: '1', mic: '1' };
@@ -831,10 +833,10 @@ describe('CallScreen', () => {
 
     await waitFor(() => {
       expect(mockDisconnect).toHaveBeenCalled();
-      expect(mockReplace).toHaveBeenCalledWith('/home');
+      expect(mockDismissTo).toHaveBeenCalledWith('/home');
     });
     expect(mockDisconnect.mock.invocationCallOrder[0]).toBeLessThan(
-      mockReplace.mock.invocationCallOrder[0] ?? Infinity,
+      mockDismissTo.mock.invocationCallOrder[0] ?? Infinity,
     );
   });
 
@@ -875,7 +877,7 @@ describe('CallScreen', () => {
 
     await fireEvent.press(screen.getByTestId('connecting-leave-btn'));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/home'));
   });
 
   it('laisse une porte de sortie quand la séance a échoué', async () => {
@@ -886,7 +888,7 @@ describe('CallScreen', () => {
 
     await fireEvent.press(screen.getByTestId('error-leave-btn'));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/home'));
   });
 });
 
@@ -3812,7 +3814,7 @@ describe("CallScreen, bouton retour d'Android", () => {
 
       expect(screen.getByTestId('leave-sheet-title')).toHaveTextContent('call.leaveQuestion');
       expect(mockDisconnect).not.toHaveBeenCalled();
-      expect(mockReplace).not.toHaveBeenCalled();
+      expect(mockDismissTo).not.toHaveBeenCalled();
     },
   );
 
@@ -3823,7 +3825,7 @@ describe("CallScreen, bouton retour d'Android", () => {
     await fireEvent.press(screen.getByTestId('leave-confirm'));
 
     expect(mockDisconnect).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/home'));
   });
 
   it('reste dans la réunion quand on y renonce', async () => {
@@ -3924,7 +3926,7 @@ describe("CallScreen, bouton retour d'Android", () => {
     expect(await pressBack()).toBe(true);
 
     expect(mockDisconnect).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/home'));
   });
 
   it("laisse son retour à l'écran posé par-dessus la séance", async () => {
@@ -3978,7 +3980,7 @@ describe('CallScreen, quand on demande une réunion', () => {
     const open = await askFor('reunion');
 
     await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
-    expect(mockReplace).toHaveBeenCalledWith('/home');
+    expect(mockDismissTo).toHaveBeenCalledWith('/home');
   });
 
   it('demande avant de quitter celle-ci', async () => {
@@ -3996,7 +3998,7 @@ describe('CallScreen, quand on demande une réunion', () => {
     const open = await askForAnother();
     const order: string[] = [];
     mockDisconnect.mockImplementation(async () => void order.push('quitte'));
-    mockReplace.mockImplementation((route: string) => void order.push(route));
+    mockDismissTo.mockImplementation((route: string) => void order.push(route));
     open.mockImplementation(() => void order.push('ouvre'));
 
     await fireEvent.press(screen.getByTestId('leave-confirm'));
@@ -4013,7 +4015,7 @@ describe('CallScreen, quand on demande une réunion', () => {
 
     await fireEvent.press(screen.getByTestId('leave-btn'));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockDismissTo).toHaveBeenCalledWith('/home'));
     expect(open).not.toHaveBeenCalled();
   });
 
@@ -4044,7 +4046,7 @@ describe('la sortie de séance', () => {
 
     await fireEvent.press(screen.getByTestId('leave-btn'));
 
-    expect(mockReplace).toHaveBeenCalledWith('/home');
+    expect(mockDismissTo).toHaveBeenCalledWith('/home');
     expect(end).not.toHaveBeenCalled();
   });
 
@@ -4055,7 +4057,7 @@ describe('la sortie de séance', () => {
 
     await fireEvent.press(screen.getByTestId('leave-btn'));
 
-    expect(mockReplace).toHaveBeenCalledWith('/welcome');
+    expect(mockDismissTo).toHaveBeenCalledWith('/welcome');
   });
 
   it('referme la session invité en sortant', async () => {

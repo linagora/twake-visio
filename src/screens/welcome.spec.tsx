@@ -7,19 +7,21 @@ import * as login from 'src/auth/login';
 import { tokens } from 'src/ui/tokens';
 import { WelcomeScreen } from './welcome';
 
-// `mockPush`/`mockReplace` sont désormais au niveau du MODULE, pas fabriqués
+// `mockPush` est désormais au niveau du MODULE, pas fabriqué
 // à chaque rendu : l'entrée invité s'asserte depuis l'EXTÉRIEUR du rendu
 // (`expect(mockPush).toHaveBeenCalledWith(…)`), ce qu'un `jest.fn()` créé
 // dans la fabrique ne permettrait pas de retrouver. Même forme que
 // `home.spec.tsx`.
 const mockPush = jest.fn();
-const mockReplace = jest.fn();
 const mockDismissTo = jest.fn();
 let mockCurrentRoute = 'welcome';
 jest.mock('expo-router', () => ({
   useNavigationContainerRef: () => ({ getCurrentRoute: () => ({ name: mockCurrentRoute }) }),
-  useRouter: () => ({ dismissTo: mockDismissTo, push: mockPush, replace: mockReplace }),
+  useRouter: () => ({ dismissTo: mockDismissTo, push: mockPush }),
 }));
+// Ce qu'il fait de la pile d'écrans se vérifie dans `enterHome.spec.tsx`.
+const mockEnterHome = jest.fn();
+jest.mock('src/navigation/enterHome', () => ({ enterHome: () => mockEnterHome() }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -55,7 +57,7 @@ beforeEach(() => {
   // lirait alors un compteur d'appels qui ne lui appartient pas (AGENTS.md).
   jest.restoreAllMocks();
   mockPush.mockClear();
-  mockReplace.mockClear();
+  mockEnterHome.mockClear();
   mockDismissTo.mockClear();
   mockCurrentRoute = 'welcome';
   // Le double vit à côté de `node_modules` et échappe à `restoreAllMocks` :
@@ -236,7 +238,7 @@ describe('la connexion avec un compte', () => {
 
     await fireEvent.press(screen.getByTestId('sign-in-btn'));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith('/home'));
+    await waitFor(() => expect(mockEnterHome).toHaveBeenCalledTimes(1));
     expect(mockDismissTo).not.toHaveBeenCalled();
     expect(screen.queryByTestId('sign-in-error')).toBe(null);
   });
@@ -310,6 +312,26 @@ describe("l'entrée invité", () => {
     await fireEvent.press(screen.getByTestId('welcome-join-sheet-submit'));
 
     expect(start).toHaveBeenCalledWith('https://meet.acme.com');
+  });
+
+  // L'écran reste ouvert sous la réunion : garder l'hôte collé enverrait là-bas
+  // un code tapé ensuite pour le serveur habituel.
+  it('revient au serveur par défaut pour la réunion suivante', async () => {
+    const start = jest.spyOn(guest, 'startGuestSession');
+    clipboard.getStringAsync.mockResolvedValue('https://meet.acme.com/abc-defg-hij');
+    await renderWelcome();
+    await fireEvent.press(screen.getByTestId('join-as-guest-btn'));
+    await fireEvent.press(screen.getByTestId('welcome-join-sheet-paste'));
+    await waitFor(() =>
+      expect(screen.getByTestId('welcome-join-sheet-cell-0')).toHaveTextContent('a'),
+    );
+    await fireEvent.press(screen.getByTestId('welcome-join-sheet-submit'));
+
+    await fireEvent.press(screen.getByTestId('join-as-guest-btn'));
+    await fireEvent.changeText(screen.getByTestId('welcome-join-sheet-input'), 'klmnopqrst');
+    await fireEvent.press(screen.getByTestId('welcome-join-sheet-submit'));
+
+    expect(start).toHaveBeenLastCalledWith('https://meet.linagora.com');
   });
 
   // La conséquence VISIBLE du même câblage : la rangée de serveur montre
