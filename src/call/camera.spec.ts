@@ -1,12 +1,13 @@
 import { permissions } from '@livekit/react-native-webrtc';
 import { ConnectionState, Track, type Room } from 'livekit-client';
 
+import { applyEffect } from 'src/call/backgroundEffect';
 import { restartCamera, turnCameraOff, turnCameraOn } from 'src/call/camera';
 
 // Le natif est la seule chose doublée : c'est par lui que passe l'effet, et une
 // caméra ouverte sans lui est exactement le défaut que ce module referme.
 jest.mock('expo-modules-core', () => {
-  const native = { createCameraTrack: jest.fn() };
+  const native = { createCameraTrack: jest.fn(), setEffect: jest.fn() };
   return {
     ...jest.requireActual('expo-modules-core'),
     requireOptionalNativeModule: () => native,
@@ -69,6 +70,7 @@ beforeEach(() => {
     .mockReset()
     .mockImplementation(async () => ({ id: `piste-${Math.random()}`, deviceId: 'cam' }));
   request.mockReset().mockResolvedValue(true);
+  applyEffect({ kind: 'none' });
 });
 
 describe('allumer la caméra', () => {
@@ -104,6 +106,18 @@ describe('allumer la caméra', () => {
     await turnCameraOn(room, 'environment');
 
     expect(ordinary).toHaveBeenCalledWith(true, { facingMode: 'environment' });
+  });
+
+  // La caméra ordinaire ne porte aucun effet : les autres verraient la pièce de
+  // quelqu'un à qui l'app annonce un flou.
+  it("échoue plutôt que d'envoyer une image sans le flou choisi", async () => {
+    const { room, ordinary } = openMeeting();
+    createCameraTrack.mockRejectedValue(new Error('natif en échec'));
+    applyEffect({ kind: 'blur' });
+
+    await expect(turnCameraOn(room, 'user')).rejects.toThrow();
+
+    expect(ordinary).not.toHaveBeenCalled();
   });
 
   // Sans repli : la caméra ordinaire redemanderait aussitôt l'accès refusé.

@@ -1,7 +1,7 @@
 import { ConnectionState, Track, type Room } from 'livekit-client';
 
 import { orGiveUp, requestAccess } from 'src/call/access';
-import { publishEffectCamera } from 'src/call/backgroundEffect';
+import { publishEffectCamera, readEffect } from 'src/call/backgroundEffect';
 import type { FacingMode } from 'src/call/media';
 
 // La caméra de la séance, et le SEUL chemin pour l'allumer : la piste à effet.
@@ -40,6 +40,9 @@ async function publishCamera(room: Room, facing: FacingMode): Promise<void> {
   // Perdre un fond est un désagrément ; perdre la caméra est une panne.
   const isPublished = await publishEffectCamera(room, facing).catch(() => false);
   if (isPublished || room.state === ConnectionState.Disconnected) return;
+  // La caméra ordinaire ne porte aucun effet : elle montrerait la pièce aux
+  // autres alors que l'app annonce un flou ou un fond.
+  if (readEffect().kind !== 'none') throw new Error('effect camera unavailable');
   await orGiveUp(room.localParticipant.setCameraEnabled(true, { facingMode: facing }));
 }
 
