@@ -1,11 +1,14 @@
 package com.linagora.twakevisio.callservice
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
@@ -15,6 +18,27 @@ internal const val EXTRA_BODY = "body"
 
 private const val CHANNEL_ID = "twakevisio.call"
 private const val NOTIFICATION_ID = 1
+
+/**
+ * Les types que le service a le droit d'annoncer : ceux dont l'accès est accordé.
+ *
+ * En annoncer un autre ferme l'application depuis Android 14. Zéro veut dire
+ * qu'aucun service n'est possible : on est en réunion pour écouter.
+ */
+internal fun grantedTypes(context: Context): Int {
+    fun isGranted(permission: String): Boolean =
+        context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    val camera =
+        if (isGranted(Manifest.permission.CAMERA)) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0
+    val microphone =
+        if (isGranted(Manifest.permission.RECORD_AUDIO)) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        } else {
+            0
+        }
+    return camera or microphone
+}
 
 /**
  * Le service qui garde la capture vivante quand l'application passe en
@@ -42,9 +66,32 @@ class CallForegroundService : Service() {
     // `ForegroundServiceDidNotStartInTimeException`. Tout est donc fait ici, de
     // façon synchrone, sans le moindre travail différé.
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val title = intent?.getStringExtra(EXTRA_TITLE).orEmpty()
-        val body = intent?.getStringExtra(EXTRA_BODY).orEmpty()
+        announce(
+            intent?.getStringExtra(EXTRA_TITLE).orEmpty(),
+            intent?.getStringExtra(EXTRA_BODY).orEmpty(),
+        )
+        running = this
 
+        // `START_NOT_STICKY` : si le système tue le processus, il ne doit PAS
+        // relancer ce service tout seul. Il n'y aurait plus de séance derrière,
+        // et la notification annoncerait un appel qui n'existe pas.
+        return START_NOT_STICKY
+    }
+
+    override fun onDestroy() {
+        if (running === this) running = null
+        super.onDestroy()
+    }
+
+    /**
+     * Annonce la réunion, avec les accès accordés à cet instant.
+     *
+     * Rappelée en séance quand un accès vient d'être donné. Directement, et non
+     * par un second démarrage : un service qu'on redémarre doit appeler
+     * `startForeground()` sous cinq secondes ou le système tue l'application, et
+     * depuis l'arrière-plan il n'en a pas le droit.
+     */
+    fun announce(title: String, body: String) {
         ensureChannel()
         val notification = buildNotification(title, body)
 
@@ -52,20 +99,10 @@ class CallForegroundService : Service() {
         // correspondre à ce que déclare le manifeste. En dessous, la surcharge
         // typée n'existe pas — et la restriction qu'elle sert non plus.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA or
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE,
-            )
+            startForeground(NOTIFICATION_ID, notification, grantedTypes(this))
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
-
-        // `START_NOT_STICKY` : si le système tue le processus, il ne doit PAS
-        // relancer ce service tout seul. Il n'y aurait plus de séance derrière,
-        // et la notification annoncerait un appel qui n'existe pas.
-        return START_NOT_STICKY
     }
 
     private fun ensureChannel() {
@@ -129,5 +166,11 @@ class CallForegroundService : Service() {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+    }
+
+    companion object {
+        // Le service en marche, pour l'atteindre sans le redémarrer.
+        @Volatile
+        internal var running: CallForegroundService? = null
     }
 }

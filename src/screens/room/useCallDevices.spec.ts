@@ -1,19 +1,22 @@
 import { act, renderHook } from '@testing-library/react-native';
-import type { Room } from 'livekit-client';
+import { ConnectionState, type Room } from 'livekit-client';
 import { AppState, type AppStateStatus } from 'react-native';
 
+import * as callService from 'src/call/callService';
 import * as camera from 'src/call/camera';
 import * as media from 'src/call/media';
 import { useCallDevices, type CallDevices } from 'src/screens/room/useCallDevices';
 
 const ROOM = {
+  state: ConnectionState.Connected,
   localParticipant: { getTrackPublication: () => undefined },
-} as unknown as Room;
+} as unknown as Room & { state: ConnectionState };
 const REFUSED = new Error('camera access denied');
 
 let turnOn: jest.SpyInstance;
 let turnOff: jest.SpyInstance;
 let setMicrophone: jest.SpyInstance;
+let announce: jest.SpyInstance;
 const onNotice = jest.fn();
 
 async function join(entry: { micOn?: boolean; cameraOn?: boolean } = {}): Promise<{
@@ -30,27 +33,53 @@ beforeEach(() => {
   turnOn = jest.spyOn(camera, 'turnCameraOn').mockResolvedValue();
   turnOff = jest.spyOn(camera, 'turnCameraOff').mockResolvedValue();
   setMicrophone = jest.spyOn(media, 'setMicrophoneEnabled').mockResolvedValue();
+  announce = jest.spyOn(callService, 'startCallService').mockResolvedValue();
+  ROOM.state = ConnectionState.Connected;
 });
 
 describe("les périphériques à l'entrée", () => {
   it("allume ce que l'on a choisi avant d'entrer", async () => {
     const devices = await join({ micOn: true, cameraOn: true });
 
-    await act(async () => devices.current.openAtEntry());
+    await act(async () => devices.current.openAtEntry(true));
 
     expect(setMicrophone).toHaveBeenCalledWith(ROOM, true);
     expect(turnOn).toHaveBeenCalledWith(ROOM, 'user');
     expect(devices.current).toMatchObject({ micOn: true, cameraOn: true, facing: 'user' });
   });
 
-  it("n'allume pas ce que l'on a coupé", async () => {
+  // Le micro refusé n'est pas un échec ici : on n'en voulait pas.
+  it.each([true, false])("n'allume pas ce que l'on a coupé (micro accordé : %s)", async (isOk) => {
     const devices = await join({ micOn: false, cameraOn: false });
 
-    await act(async () => devices.current.openAtEntry());
+    await act(async () => devices.current.openAtEntry(isOk));
 
-    expect(setMicrophone).toHaveBeenCalledWith(ROOM, false);
+    expect(setMicrophone).not.toHaveBeenCalled();
     expect(turnOn).not.toHaveBeenCalled();
     expect(devices.current).toMatchObject({ micOn: false, cameraOn: false });
+    expect(onNotice).not.toHaveBeenCalled();
+  });
+
+  // On vient aussi pour écouter. Ouvrir quand même le micro reposerait à la
+  // personne la question à laquelle elle vient de répondre.
+  it('entre micro coupé quand son accès vient d’être refusé, et le dit', async () => {
+    const devices = await join();
+
+    await act(async () => devices.current.openAtEntry(false));
+
+    expect(devices.current).toMatchObject({ micOn: false, cameraOn: true });
+    expect(onNotice).toHaveBeenLastCalledWith('call.microphoneUnavailable');
+    expect(setMicrophone).not.toHaveBeenCalled();
+  });
+
+  it('entre micro coupé quand il ne s’ouvre pas, et le dit', async () => {
+    setMicrophone.mockRejectedValue(REFUSED);
+    const devices = await join();
+
+    await act(async () => devices.current.openAtEntry(true));
+
+    expect(devices.current).toMatchObject({ micOn: false, cameraOn: true });
+    expect(onNotice).toHaveBeenLastCalledWith('call.microphoneUnavailable');
   });
 
   // La connexion est établie : une caméra qui manque n'est pas une réunion
@@ -59,7 +88,7 @@ describe("les périphériques à l'entrée", () => {
     turnOn.mockRejectedValue(REFUSED);
     const devices = await join();
 
-    await act(async () => devices.current.openAtEntry());
+    await act(async () => devices.current.openAtEntry(true));
 
     expect(devices.current.cameraOn).toBe(false);
     expect(onNotice).toHaveBeenLastCalledWith('call.cameraUnavailable');
@@ -72,7 +101,7 @@ describe("les périphériques à l'entrée", () => {
     const devices = await join();
 
     await act(async () => {
-      void devices.current.openAtEntry();
+      void devices.current.openAtEntry(true);
     });
 
     expect(turnOn).toHaveBeenCalledWith(ROOM, 'user');
@@ -91,8 +120,19 @@ describe('les deux bascules', () => {
     await act(async () => devices.current.toggleCamera());
     expect(devices.current.cameraOn).toBe(true);
     expect(turnOn).toHaveBeenCalledWith(ROOM, 'user');
-    // Un message d'échec resté à l'écran deviendrait faux.
-    expect(onNotice).toHaveBeenLastCalledWith(null);
+  });
+
+  // Un message d'échec resté à l'écran deviendrait faux.
+  it.each([
+    ['la caméra', (devices: CallDevices) => devices.toggleCamera()],
+    ['le micro', (devices: CallDevices) => devices.toggleMic()],
+    ["l'objectif", (devices: CallDevices) => void devices.changeFacing('environment')],
+  ])("efface le message du dernier échec dès qu'on touche %s", async (_label, touch) => {
+    const devices = await join();
+
+    await act(async () => touch(devices.current));
+
+    expect(onNotice.mock.calls).toEqual([[null]]);
   });
 
   // Le bouton ne doit jamais annoncer une caméra qui ne filme pas, ni l'inverse.
@@ -124,13 +164,60 @@ describe('les deux bascules', () => {
     expect(devices.current.micOn).toBe(!micOn);
   });
 
-  it('remet le bouton du micro où il était quand la commande échoue', async () => {
+  it('reste « allumé » quand le micro ne se coupe pas', async () => {
     setMicrophone.mockRejectedValue(new Error('hors ligne'));
-    const devices = await join();
+    const devices = await join({ micOn: true });
 
     await act(async () => devices.current.toggleMic());
 
     expect(devices.current.micOn).toBe(true);
+  });
+
+  it('revient à « coupé » quand le micro ne s’ouvre pas, et le dit', async () => {
+    setMicrophone.mockRejectedValue(REFUSED);
+    const devices = await join({ micOn: false });
+
+    await act(async () => devices.current.toggleMic());
+
+    expect(devices.current.micOn).toBe(false);
+    expect(onNotice).toHaveBeenLastCalledWith('call.microphoneUnavailable');
+  });
+});
+
+// Android ne laisse en arrière-plan que ce que le service de premier plan
+// annonce, et il n'annonce que les accès accordés.
+describe("l'accès donné en séance", () => {
+  const TOUCHES = [
+    ['la caméra', (devices: CallDevices) => devices.toggleCamera()],
+    ['le micro', (devices: CallDevices) => devices.toggleMic()],
+  ] as const;
+
+  it.each(TOUCHES)("s'annonce au service quand %s s'ouvre", async (_label, touch) => {
+    const devices = await join({ micOn: false, cameraOn: false });
+
+    await act(async () => touch(devices.current));
+
+    expect(announce).toHaveBeenCalledTimes(1);
+  });
+
+  // Le service arrêté au départ repartirait, et sa notification avec lui.
+  it.each(TOUCHES)("ne s'annonce plus quand on a quitté (%s)", async (_label, touch) => {
+    const devices = await join({ micOn: false, cameraOn: false });
+    ROOM.state = ConnectionState.Disconnected;
+
+    await act(async () => touch(devices.current));
+
+    expect(announce).not.toHaveBeenCalled();
+  });
+
+  it.each(TOUCHES)("ne s'annonce pas quand il est refusé (%s)", async (_label, touch) => {
+    turnOn.mockRejectedValue(REFUSED);
+    setMicrophone.mockRejectedValue(REFUSED);
+    const devices = await join({ micOn: false, cameraOn: false });
+
+    await act(async () => touch(devices.current));
+
+    expect(announce).not.toHaveBeenCalled();
   });
 });
 

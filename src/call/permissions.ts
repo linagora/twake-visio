@@ -1,27 +1,20 @@
 import { PermissionsAndroid, Platform } from 'react-native';
 
-// Le manifeste déclare CAMERA et RECORD_AUDIO, mais Android 6 et au-delà exigent
-// de les demander à l'exécution. Sans cette demande les deux restent refusées,
-// l'application ne publie aucune piste, et la négociation WebRTC expire sur un
-// « NegotiationError: negotiation timed out » qui ne nomme pas sa cause.
+// Android exige de demander le micro à l'exécution. Demandé avant d'entrer, même
+// micro coupé : le service de premier plan (`src/call/callService.ts`), qui garde
+// la réunion vivante en arrière-plan, n'a le droit d'exister qu'avec un accès au
+// micro ou à la caméra.
 //
-// Mesuré sur appareil avant ce module : CAMERA granted=false, RECORD_AUDIO
-// granted=false, alors que la connexion au serveur, elle, aboutissait.
+// Un refus n'empêche JAMAIS d'entrer : on vient aussi pour écouter. La caméra se
+// demande au moment de l'ouvrir (`src/call/camera.ts`).
 //
 // iOS ne passe pas par ici : les invites y sont déclenchées par le premier accès
 // réel au matériel, à partir des descriptions du Info.plist.
-export async function ensureMediaPermissions(): Promise<boolean> {
+export async function ensureMicrophonePermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
 
-  const granted = await PermissionsAndroid.requestMultiple([
-    PermissionsAndroid.PERMISSIONS.CAMERA,
-    PermissionsAndroid.PERMISSIONS.RECORD_AUDIO,
-  ]);
-
-  return (
-    granted[PermissionsAndroid.PERMISSIONS.CAMERA] === PermissionsAndroid.RESULTS.GRANTED &&
-    granted[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] === PermissionsAndroid.RESULTS.GRANTED
-  );
+  const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO);
+  return result === PermissionsAndroid.RESULTS.GRANTED;
 }
 
 // Le manifeste déclare BLUETOOTH et BLUETOOTH_ADMIN — permissions d'avant
@@ -34,10 +27,8 @@ export async function ensureMediaPermissions(): Promise<boolean> {
 // `audioOutputControl.tsx` ne rend qu'une ligne par catégorie PRÉSENTE, donc pas
 // même une ligne grisée pour la signaler.
 //
-// SÉPARÉE de `ensureMediaPermissions`, jamais fusionnée avec elle : un
-// `requestMultiple` commun ferait échouer l'entrée en séance sur un refus
-// Bluetooth. Le résultat est donc facultatif pour l'appelant — un refus ne prive
-// que d'une entrée du menu de sortie audio, la séance se tient au haut-parleur.
+// Le résultat est facultatif pour l'appelant : un refus ne prive que d'une entrée
+// du menu de sortie audio, la séance se tient au haut-parleur.
 export async function ensureBluetoothPermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
   // BLUETOOTH_CONNECT n'existe comme permission d'exécution qu'à partir de
@@ -61,10 +52,8 @@ export async function ensureBluetoothPermission(): Promise<boolean> {
 // ne pouvait voir que l'application tenait caméra et micro, ni toucher la
 // notification pour revenir dans la séance.
 //
-// SÉPARÉE de `ensureMediaPermissions` pour la raison exacte de
-// `ensureBluetoothPermission` : un refus ne doit jamais empêcher d'entrer en
-// séance. C'est précisément parce que le service survit au refus que ce résultat
-// est facultatif pour l'appelant.
+// C'est précisément parce que le service survit au refus que ce résultat est
+// facultatif pour l'appelant.
 export async function ensureNotificationPermission(): Promise<boolean> {
   if (Platform.OS !== 'android') return true;
   // POST_NOTIFICATIONS n'est une permission d'exécution qu'à partir de l'API 33

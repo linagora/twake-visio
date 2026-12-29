@@ -21,6 +21,7 @@ import type { CameraChoice } from 'src/call/devices';
 import * as effects from 'src/call/backgroundEffect';
 import * as camera from 'src/call/camera';
 import * as media from 'src/call/media';
+import * as permissions from 'src/call/permissions';
 import type { AccessLevel, CallState, RoomAccess } from 'src/call/types';
 import { deferToCurrentMeeting } from 'src/navigation/currentMeeting';
 import * as titles from 'src/rooms/titles';
@@ -702,8 +703,12 @@ describe('CallScreen', () => {
 
       await renderCall();
 
-      await waitFor(() => expect(media.setMicrophoneEnabled).toHaveBeenCalledWith(mockRoom, on));
-      expect(media.setMicrophoneEnabled).not.toHaveBeenCalledWith(mockRoom, !on);
+      // La caméra part au même instant : la voir demandée dit que le micro
+      // l'aurait été aussi.
+      await waitFor(() => expect(camera.turnCameraOn).toHaveBeenCalled());
+      expect(jest.mocked(media.setMicrophoneEnabled).mock.calls).toEqual(
+        on ? [[mockRoom, true]] : [],
+      );
       expect(screen.getByTestId('mic-toggle-container')).toHaveStyle({
         backgroundColor: on ? BAR_SURFACE_COLOR : DANGER,
       });
@@ -744,6 +749,21 @@ describe('CallScreen', () => {
     expect(screen.getByTestId('camera-toggle-container')).toHaveStyle({
       backgroundColor: tokens.color.danger,
     });
+  });
+
+  // Un refus coupait l'entrée : « L'accès à la caméra et au micro est nécessaire
+  // pour rejoindre », et un seul bouton, « Quitter ». Le site laisse entrer.
+  it('entre en réunion même quand le micro est refusé, et le dit', async () => {
+    jest.spyOn(permissions, 'ensureMicrophonePermission').mockResolvedValue(false);
+
+    await renderCall();
+
+    await waitFor(() =>
+      expect(screen.getByTestId('call-notice')).toHaveTextContent('call.microphoneUnavailable'),
+    );
+    expect(mockConnect).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('call-error')).toBe(null);
+    expect(media.setMicrophoneEnabled).not.toHaveBeenCalled();
   });
 
   // L'écran repartait de « Aucun » sous une image floutée au pré-join, et un

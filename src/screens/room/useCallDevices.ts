@@ -1,12 +1,18 @@
-import type { Room } from 'livekit-client';
+import { ConnectionState, type Room } from 'livekit-client';
 import { useCallback, useState } from 'react';
 
+import { startCallService } from 'src/call/callService';
 import { turnCameraOff, turnCameraOn } from 'src/call/camera';
 import { useInterruptionRecovery } from 'src/call/interruption';
 import { setMicrophoneEnabled, type FacingMode } from 'src/call/media';
 
 // Le micro et la caméra de la séance : ce que les boutons annoncent, et ce qui
 // part vraiment. Un seul endroit, pour que les deux ne divergent pas.
+//
+// Un appareil qui ne s'ouvre pas, le plus souvent faute d'autorisation, coupe son
+// bouton et le dit. Il n'empêche jamais d'être en réunion.
+
+export type DeviceNotice = 'call.cameraUnavailable' | 'call.microphoneUnavailable';
 
 export type CallDevices = {
   readonly micOn: boolean;
@@ -15,7 +21,9 @@ export type CallDevices = {
   // elle est retenue ici, et `useCallLayout` en tire le miroir de la vignette
   // locale.
   readonly facing: FacingMode;
-  readonly openAtEntry: () => Promise<void>;
+  // `isMicAllowed` : la réponse déjà donnée par la personne. Ouvrir quand même le
+  // micro lui reposerait la question.
+  readonly openAtEntry: (isMicAllowed: boolean) => Promise<void>;
   readonly toggleMic: () => void;
   readonly toggleCamera: () => void;
   // `false` quand l'objectif ne s'est pas ouvert. La caméra est alors coupée.
@@ -27,7 +35,7 @@ export type CallDevices = {
 export function useCallDevices(
   room: Room,
   entry: { readonly micOn: boolean; readonly cameraOn: boolean },
-  onNotice: (key: 'call.cameraUnavailable' | null) => void,
+  onNotice: (key: DeviceNotice | null) => void,
 ): CallDevices {
   const [micOn, setMicOn] = useState(entry.micOn);
   const [cameraOn, setCameraOn] = useState(entry.cameraOn);
@@ -42,6 +50,18 @@ export function useCallDevices(
   // reprise doit valoir pour toute la séance.
   useInterruptionRecovery(room, facing, handleCameraLost);
 
+  const handleMicLost = useCallback((): void => {
+    setMicOn(false);
+    onNotice('call.microphoneUnavailable');
+  }, [onNotice]);
+
+  // Le service de premier plan n'annonce que les accès accordés : celui qu'on
+  // vient de donner doit s'y ajouter, sans quoi Android le retire en
+  // arrière-plan. Jamais après avoir quitté, il annoncerait une réunion finie.
+  const refreshCallService = useCallback(async (): Promise<void> => {
+    if (room.state === ConnectionState.Connected) await startCallService();
+  }, [room]);
+
   const openCamera = useCallback(
     async (next: FacingMode): Promise<boolean> => {
       try {
@@ -50,31 +70,52 @@ export function useCallDevices(
         handleCameraLost();
         return false;
       }
-      onNotice(null);
+      await refreshCallService();
       return true;
     },
-    [room, onNotice, handleCameraLost],
+    [room, handleCameraLost, refreshCallService],
   );
+
+  const openMic = useCallback(async (): Promise<void> => {
+    try {
+      await setMicrophoneEnabled(room, true);
+    } catch {
+      handleMicLost();
+      return;
+    }
+    await refreshCallService();
+  }, [room, handleMicLost, refreshCallService]);
 
   // Les deux ensemble, dès la connexion et avant que la barre ne soit dessinée :
   // un appui sur « couper » pendant l'ouverture passe donc après, et gagne.
-  const openAtEntry = useCallback(async (): Promise<void> => {
-    await Promise.all([
-      setMicrophoneEnabled(room, entry.micOn),
-      entry.cameraOn ? openCamera('user') : undefined,
-    ]);
-  }, [room, entry, openCamera]);
+  const openAtEntry = useCallback(
+    async (isMicAllowed: boolean): Promise<void> => {
+      if (entry.micOn && !isMicAllowed) handleMicLost();
+      await Promise.all([
+        entry.micOn && isMicAllowed ? openMic() : undefined,
+        entry.cameraOn ? openCamera('user') : undefined,
+      ]);
+    },
+    [entry, handleMicLost, openMic, openCamera],
+  );
 
+  // Un nouvel essai efface le message du précédent.
   const toggleMic = (): void => {
     const next = !micOn;
+    onNotice(null);
     setMicOn(next);
+    if (next) {
+      void openMic();
+      return;
+    }
     // Le bouton revient où il était si la commande échoue : il ne doit jamais
     // annoncer un micro coupé qui ne l'est pas.
-    setMicrophoneEnabled(room, next).catch(() => setMicOn(!next));
+    setMicrophoneEnabled(room, false).catch(() => setMicOn(true));
   };
 
   const toggleCamera = (): void => {
     const next = !cameraOn;
+    onNotice(null);
     setCameraOn(next);
     if (next) {
       void openCamera(facing);
@@ -85,6 +126,7 @@ export function useCallDevices(
 
   // Caméra coupée, choisir un objectif le retient sans rien envoyer.
   const changeFacing = async (next: FacingMode): Promise<boolean> => {
+    onNotice(null);
     if (cameraOn && !(await openCamera(next))) return false;
     setFacing(next);
     return true;
