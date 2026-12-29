@@ -3,7 +3,7 @@
     "name": "Twake Visio",
     "slug": "twake-visio",
     "scheme": "twakevisio",
-    "version": "0.12.1",
+    "version": "0.12.2",
     "icon": "./assets/icon.png",
     "orientation": "default",
     "locales": {
