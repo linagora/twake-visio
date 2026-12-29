@@ -105,6 +105,10 @@ class CallForegroundService : Service() {
             .setContentText(body)
             .setOngoing(true)
             .setCategory(Notification.CATEGORY_CALL)
+            // Son propre groupe, sinon Android la réunit au rappel de la réunion
+            // suivante. Toucher ce rappel ouvrait alors l'application sans rien
+            // demander d'autre, mesuré sur Android 15.
+            .setGroup(CHANNEL_ID)
 
         // Toucher la notification doit ramener DANS la séance. Sans cela, la
         // seule façon de revenir est de retrouver l'application à la main,
