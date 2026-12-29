@@ -67,15 +67,31 @@ export function resolveDeepLink(
   return { route, guestServerUrl: `https://${host}` };
 }
 
-export function openDeepLink(url: string, push: (route: string) => void): void {
+export type IncomingLink = {
+  readonly path: string;
+  // Vrai quand ce lien a LANCÉ l'application, faux quand elle tournait déjà.
+  readonly initial: boolean;
+};
+
+/**
+ * L'écran où mène un lien reçu du système, `null` pour rester où l'on est.
+ *
+ * Expo-router l'appelle AVANT de naviguer (`app/+native-intent.tsx`), et c'est
+ * lui qui navigue, une fois. Naviguer nous-mêmes depuis la coque donnait deux
+ * défauts, mesurés le 2026-12-29 : application fermée, la navigation partait
+ * avant que les écrans existent et se perdait ; ouverte, expo-router posait en
+ * plus dessous sa page « Unmatched Route », que Retour découvrait.
+ */
+export function redirectSystemPath({ path, initial }: IncomingLink): string | null {
   const accountServerUrl = getActiveAccount()?.instance.serverUrl ?? null;
-  const target = resolveDeepLink(url, listKnownHosts(), accountServerUrl);
-  if (target === null) return;
+  const target = resolveDeepLink(path, listKnownHosts(), accountServerUrl);
+  // Tout le reste garde sa route, à commencer par le retour de la connexion.
+  if (target === null) return path;
   if ('browserUrl' in target) {
     void openBrowserAsync(target.browserUrl);
-    return;
+    return initial ? '/' : null;
   }
   // Avant la navigation : `prejoin.tsx` interroge le serveur dès son montage.
   if (target.guestServerUrl !== null) startGuestSession(target.guestServerUrl);
-  push(target.route);
+  return target.route;
 }

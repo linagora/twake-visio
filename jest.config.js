@@ -17,6 +17,6 @@ module.exports = {
   // lieu de rougir, et « 0 failed » se lit comme un succès. Deux suites,
   // 161 tests, avaient disparu ainsi. Compter le total, pas les échecs.
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@livekit/.*|react-native-.*))',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@livekit/.*|react-native-.*|standard-navigation))',
   ],
 };
