@@ -18,6 +18,7 @@ function person(
     isLocal: options.isLocal ?? false,
     isSpeaking: false,
     micTrackSid: null,
+    isMicMuted: true,
     lastSpokeAt: null,
     joinedAt: null,
     camera: null,

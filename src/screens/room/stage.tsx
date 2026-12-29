@@ -250,17 +250,23 @@ const styles = StyleSheet.create({
   // badge se dimensionne sur son texte de 11,5 px et non sur la grille
   // d'espacement de la coque.
   nameBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: tokens.spacing.xs,
     maxWidth: '100%',
     paddingVertical: 5,
     paddingHorizontal: 9,
     borderRadius: 9,
     backgroundColor: NAME_SCRIM_COLOR,
   },
+  // `flexShrink` : c'est le NOM qui cède la place au glyphe, jamais l'inverse.
   nameText: {
+    flexShrink: 1,
     color: tokens.color.textDark,
     fontFamily: tokens.font.bold,
     fontSize: 11.5,
   },
+  mutedGlyph: { color: tokens.color.textDark },
   // Le badge d'épinglage — désormais PRESSABLE : c'est lui, et lui seul, qui
   // désépingle (voir `onTileUnpin`). Une petite punaise dans un coin passait
   // inaperçue ; un partenaire testant sur appareil ne l'a jamais vue. Un fond
@@ -366,7 +372,8 @@ function VideoTile({
         testID={`tile-${tile.key}`}
         // Le nom est la seule chose qu'un lecteur d'écran puisse dire d'une piste
         // vidéo. Il le porte donc dans les deux cas, image ou non.
-        accessibilityLabel={label}
+        // Le micro coupé s'y ajoute : le glyphe du badge est muet pour lui.
+        accessibilityLabel={tile.isMicMuted ? `${label}, ${t('call.muted')}` : label}
         // `localTile` avant `speaking` : le dernier gagne, et c'est voulu — voir
         // les deux styles.
         style={[
@@ -422,27 +429,22 @@ function VideoTile({
             la chaîne ENTIÈRE (`matches()`, `exact = true` par défaut), pas une
             sous-chaîne comme le ferait `jest-native` — mesuré, un « A » glissé
             à côté du nom fait lire « Aada:camera » là où deux tests attendent
-            « ada:camera ».
-
-            Pas de glyphe de micro coupé devant le nom, et ce n'est pas un
-            oubli : RIEN dans l'application ne sait qu'un micro est coupé.
-            `Tile` ne porte pas l'information, `ParticipantView` non plus — son
-            `micTrackSid` dit qu'une piste est PUBLIÉE, et son propre
-            commentaire précise qu'il est « distinct de `isMuted` à dessein ».
-            Ce qui manque n'est PAS l'abonnement : `RoomEvent.TrackMuted` et
-            `TrackUnmuted` déclenchent déjà la relecture
-            (`src/call/participants.ts:26-27`). C'est le champ — il faudrait
-            lire `publication.isMuted` dans `readParticipant`, le porter dans
-            `ParticipantView` puis dans `Tile` par `toTile`. Deux fichiers hors
-            du périmètre de ce sous-lot, leurs deux specs, et une donnée
-            nouvelle : ce qu'un restylage s'interdit. Le mockup lui-même ne
-            remplit jamais ce créneau — `muteIcon:''` pour ses quatre tuiles. */}
+            « ada:camera ». Le glyphe de micro coupé, lui, est dans le badge
+            mais hors du `Text` du nom, pour la même raison. */}
         <View
           testID={tile.track === null ? `tile-placeholder-${tile.key}` : undefined}
           style={styles.nameLayer}
           pointerEvents="none"
         >
           <View testID={`tile-name-${tile.key}`} style={styles.nameBadge}>
+            {tile.isMicMuted ? (
+              <MaterialCommunityIcons
+                testID={`tile-muted-${tile.key}`}
+                name="microphone-off"
+                size={13}
+                style={styles.mutedGlyph}
+              />
+            ) : null}
             <Text testID={`tile-name-${tile.key}-text`} style={styles.nameText} numberOfLines={1}>
               {label}
             </Text>

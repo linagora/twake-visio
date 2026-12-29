@@ -662,3 +662,23 @@ describe('trackSid du micro', () => {
     expect(view.remotes[0]?.micTrackSid).toBe('ts-muted');
   });
 });
+
+// Ce que les autres ENTENDENT, et non ce qui est publié : une piste coupée
+// garde son sid, donc `micTrackSid` ne dit rien du silence.
+describe('micro coupé', () => {
+  it.each([
+    ['ouvert', { [Track.Source.Microphone]: microphone({ trackSid: 'ts-on' }) }, false],
+    [
+      'publié puis coupé',
+      { [Track.Source.Microphone]: microphone({ trackSid: 'ts-off', isMuted: true }) },
+      true,
+    ],
+    ['jamais publié', {}, true],
+  ])('%s', (_state, publications, expected) => {
+    const room = fakeRoom(person('u-local', { name: 'Ada', isLocal: true }), [
+      person('u-bob', { name: 'Bob', publications }),
+    ]);
+
+    expect(readRoomView(room.room).remotes[0]?.isMicMuted).toBe(expected);
+  });
+});
