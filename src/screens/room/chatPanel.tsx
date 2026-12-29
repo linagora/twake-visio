@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { IconButton, Text, TextInput } from 'react-native-paper';
 
 import {
@@ -115,6 +115,13 @@ const styles = StyleSheet.create({
   // La zone de saisie est la SEULE surface propre de ce panneau : elle porte
   // donc son fond ET ses quatre couleurs (voir les props ci-dessous).
   input: { flex: 1, backgroundColor: tokens.color.surfaceDark },
+  // Android seulement : Paper y colle en haut le texte d'un champ `multiline`,
+  // sans aucune marge, et la première ligne touchait le liseré.
+  inputTextAndroid: {
+    textAlignVertical: 'center',
+    paddingTop: tokens.spacing.sm,
+    paddingBottom: tokens.spacing.sm,
+  },
   // Sans cette couleur explicite, chaque libellé retombe sur
   // `theme.colors.onSurface`, qui suit le schéma système — quasi-noir sur un
   // fond forcé sombre. 16,65:1 avec.
@@ -273,6 +280,7 @@ export function ChatPanel({ chat, onSend, onClose }: ChatPanelProps): React.Reac
           placeholder={t('chat.placeholder')}
           maxLength={CHAT_MAX_LENGTH}
           style={styles.input}
+          contentStyle={Platform.OS === 'android' ? styles.inputTextAndroid : null}
           // Les quatre couleurs, parce que le fond est forcé juste au-dessus.
           // Le liseré est le seul à ne pas venir de `textDark` : ce n'est pas
           // du texte, et le seuil applicable est celui des objets graphiques.
