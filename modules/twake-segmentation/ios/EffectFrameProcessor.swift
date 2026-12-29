@@ -53,6 +53,7 @@ final class EffectFrameProcessor {
   /// une silhouette ne bouge pas en 33 ms, et redécouvrir la même à chaque
   /// image est le poste le plus cher de la chaîne.
   private var retainedMask: CIImage?
+  private var maskAt: TimeInterval = 0
   private var frameIndex: UInt64 = 0
 
   private var pool: CVPixelBufferPool?
@@ -62,11 +63,11 @@ final class EffectFrameProcessor {
   func setEffect(_ next: TwakeBackgroundEffect) {
     lock.lock()
     effect = next
-    if case .none = next { retainedMask = nil }
     lock.unlock()
   }
 
-  func process(_ frame: RTCVideoFrame) -> RTCVideoFrame {
+  /// L'image à publier, ou `nil` pour n'en publier aucune.
+  func process(_ frame: RTCVideoFrame) -> RTCVideoFrame? {
     lock.lock()
     let current = effect
     lock.unlock()
@@ -75,16 +76,21 @@ final class EffectFrameProcessor {
     // branché en permanence : aucun effet, aucun travail.
     if case .none = current { return frame }
 
-    guard let rtcBuffer = frame.buffer as? RTCCVPixelBuffer else { return frame }
+    // JAMAIS l'image d'origine à partir d'ici : elle montrerait la pièce aux
+    // autres alors que l'app annonce un effet. Une image sautée fige la vidéo un
+    // instant, et l'appel continue.
+    guard let rtcBuffer = frame.buffer as? RTCCVPixelBuffer else { return nil }
     let pixelBuffer = rtcBuffer.pixelBuffer
     let source = CIImage(cvPixelBuffer: pixelBuffer)
     let extent = source.extent
 
     frameIndex &+= 1
-    if retainedMask == nil || frameIndex % UInt64(Self.segmentEvery) == 0 {
-      retainedMask = makeMask(from: pixelBuffer, fitting: extent)
+    if !isMaskFresh || frameIndex % UInt64(Self.segmentEvery) == 0,
+      let mask = makeMask(from: pixelBuffer, fitting: extent)
+    {
+      retainedMask = mask
+      maskAt = ProcessInfo.processInfo.systemUptime
     }
-    guard let mask = retainedMask else { return frame }
 
     let background: CIImage
     switch current {
@@ -102,22 +108,33 @@ final class EffectFrameProcessor {
       return frame
     }
 
-    let blend = CIFilter.blendWithMask()
-    blend.inputImage = source
-    blend.backgroundImage = background
-    blend.maskImage = mask
-    guard let composited = blend.outputImage else { return frame }
-
-    guard let output = makePixelBuffer(width: Int(extent.width), height: Int(extent.height)) else {
-      return frame
+    // Sans masque récent, TOUT est fond : la personne est floue comme sa pièce,
+    // ou absente du fond choisi, le temps qu'une détection aboutisse.
+    var composited: CIImage? = background
+    if isMaskFresh {
+      let blend = CIFilter.blendWithMask()
+      blend.inputImage = source
+      blend.backgroundImage = background
+      blend.maskImage = retainedMask
+      composited = blend.outputImage
     }
-    ciContext.render(composited, to: output)
+    guard let picture = composited,
+      let output = makePixelBuffer(width: Int(extent.width), height: Int(extent.height))
+    else {
+      return nil
+    }
+    ciContext.render(picture, to: output)
 
     return RTCVideoFrame(
       buffer: RTCCVPixelBuffer(pixelBuffer: output),
       rotation: frame.rotation,
       timeStampNs: frame.timeStampNs,
     )
+  }
+
+  /// Un masque trop vieux découperait la pièce là où la personne n'est plus.
+  private var isMaskFresh: Bool {
+    retainedMask != nil && ProcessInfo.processInfo.systemUptime - maskAt < Self.maskMaxAge
   }
 
   /**
@@ -134,12 +151,10 @@ final class EffectFrameProcessor {
     do {
       try handler.perform([request])
     } catch {
-      // Une image ratée ne doit JAMAIS interrompre l'appel : on garde le masque
-      // précédent, et à défaut l'appelant publiera l'image d'origine.
       NSLog("TwakeSegEffect: segmentation échouée — %@", error.localizedDescription)
-      return retainedMask
+      return nil
     }
-    guard let observation = request.results?.first else { return retainedMask }
+    guard let observation = request.results?.first else { return nil }
 
     let raw = CIImage(cvPixelBuffer: observation.pixelBuffer)
     let scaleX = extent.width / raw.extent.width
@@ -198,6 +213,8 @@ final class EffectFrameProcessor {
   /// a montré que MLKit pesait 44 % du coût pour redécouvrir une silhouette
   /// immobile. Le chiffre iOS reste à mesurer sur appareil.
   private static let segmentEvery = 2
+
+  private static let maskMaxAge: TimeInterval = 1
 
   /// Le rayon du flou. Core Image fait un VRAI gaussien sur le GPU, là où
   /// Android enchaîne des réductions de moitié faute de mieux.

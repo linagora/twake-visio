@@ -51,7 +51,8 @@ public final class TwakeSegmentationModule: Module {
         if let picture = self.loadBackground(backgroundIndex) {
           self.processor.setEffect(.image(picture))
         } else {
-          self.processor.setEffect(.none)
+          // Un fond illisible ne montre pas la pièce pour autant.
+          self.processor.setEffect(.blur)
         }
       default:
         self.processor.setEffect(.none)
