@@ -4,7 +4,8 @@ import { useCallback, useState } from 'react';
 import { startCallService } from 'src/call/callService';
 import { turnCameraOff, turnCameraOn } from 'src/call/camera';
 import { useInterruptionRecovery } from 'src/call/interruption';
-import { setMicrophoneEnabled, type FacingMode } from 'src/call/media';
+import type { FacingMode } from 'src/call/media';
+import { turnMicrophoneOff, turnMicrophoneOn } from 'src/call/microphone';
 
 // Le micro et la caméra de la séance : ce que les boutons annoncent, et ce qui
 // part vraiment. Un seul endroit, pour que les deux ne divergent pas.
@@ -59,7 +60,7 @@ export function useCallDevices(
   // vient de donner doit s'y ajouter, sans quoi Android le retire en
   // arrière-plan. Jamais après avoir quitté, il annoncerait une réunion finie.
   const refreshCallService = useCallback(async (): Promise<void> => {
-    if (room.state === ConnectionState.Connected) await startCallService();
+    if (room.state !== ConnectionState.Disconnected) await startCallService();
   }, [room]);
 
   const openCamera = useCallback(
@@ -78,7 +79,7 @@ export function useCallDevices(
 
   const openMic = useCallback(async (): Promise<void> => {
     try {
-      await setMicrophoneEnabled(room, true);
+      await turnMicrophoneOn(room);
     } catch {
       handleMicLost();
       return;
@@ -110,7 +111,7 @@ export function useCallDevices(
     }
     // Le bouton revient où il était si la commande échoue : il ne doit jamais
     // annoncer un micro coupé qui ne l'est pas.
-    setMicrophoneEnabled(room, false).catch(() => setMicOn(true));
+    turnMicrophoneOff(room).catch(() => setMicOn(true));
   };
 
   const toggleCamera = (): void => {

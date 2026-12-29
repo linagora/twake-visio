@@ -4,7 +4,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 
 import * as callService from 'src/call/callService';
 import * as camera from 'src/call/camera';
-import * as media from 'src/call/media';
+import * as microphone from 'src/call/microphone';
 import { useCallDevices, type CallDevices } from 'src/screens/room/useCallDevices';
 
 const ROOM = {
@@ -15,7 +15,8 @@ const REFUSED = new Error('camera access denied');
 
 let turnOn: jest.SpyInstance;
 let turnOff: jest.SpyInstance;
-let setMicrophone: jest.SpyInstance;
+let micOnCall: jest.SpyInstance;
+let micOffCall: jest.SpyInstance;
 let announce: jest.SpyInstance;
 const onNotice = jest.fn();
 
@@ -32,7 +33,8 @@ beforeEach(() => {
   onNotice.mockReset();
   turnOn = jest.spyOn(camera, 'turnCameraOn').mockResolvedValue();
   turnOff = jest.spyOn(camera, 'turnCameraOff').mockResolvedValue();
-  setMicrophone = jest.spyOn(media, 'setMicrophoneEnabled').mockResolvedValue();
+  micOnCall = jest.spyOn(microphone, 'turnMicrophoneOn').mockResolvedValue();
+  micOffCall = jest.spyOn(microphone, 'turnMicrophoneOff').mockResolvedValue();
   announce = jest.spyOn(callService, 'startCallService').mockResolvedValue();
   ROOM.state = ConnectionState.Connected;
 });
@@ -43,7 +45,7 @@ describe("les périphériques à l'entrée", () => {
 
     await act(async () => devices.current.openAtEntry(true));
 
-    expect(setMicrophone).toHaveBeenCalledWith(ROOM, true);
+    expect(micOnCall).toHaveBeenCalledWith(ROOM);
     expect(turnOn).toHaveBeenCalledWith(ROOM, 'user');
     expect(devices.current).toMatchObject({ micOn: true, cameraOn: true, facing: 'user' });
   });
@@ -54,7 +56,7 @@ describe("les périphériques à l'entrée", () => {
 
     await act(async () => devices.current.openAtEntry(isOk));
 
-    expect(setMicrophone).not.toHaveBeenCalled();
+    expect(micOnCall).not.toHaveBeenCalled();
     expect(turnOn).not.toHaveBeenCalled();
     expect(devices.current).toMatchObject({ micOn: false, cameraOn: false });
     expect(onNotice).not.toHaveBeenCalled();
@@ -69,11 +71,11 @@ describe("les périphériques à l'entrée", () => {
 
     expect(devices.current).toMatchObject({ micOn: false, cameraOn: true });
     expect(onNotice).toHaveBeenLastCalledWith('call.microphoneUnavailable');
-    expect(setMicrophone).not.toHaveBeenCalled();
+    expect(micOnCall).not.toHaveBeenCalled();
   });
 
   it('entre micro coupé quand il ne s’ouvre pas, et le dit', async () => {
-    setMicrophone.mockRejectedValue(REFUSED);
+    micOnCall.mockRejectedValue(REFUSED);
     const devices = await join();
 
     await act(async () => devices.current.openAtEntry(true));
@@ -97,7 +99,7 @@ describe("les périphériques à l'entrée", () => {
   // Un appui sur « couper » pendant l'ouverture doit passer APRÈS elle. La
   // caméra se demande donc sans attendre le micro.
   it("demande la caméra sans attendre l'ouverture du micro", async () => {
-    setMicrophone.mockReturnValue(new Promise(() => undefined));
+    micOnCall.mockReturnValue(new Promise(() => undefined));
     const devices = await join();
 
     await act(async () => {
@@ -160,12 +162,13 @@ describe('les deux bascules', () => {
 
     await act(async () => devices.current.toggleMic());
 
-    expect(setMicrophone).toHaveBeenCalledWith(ROOM, !micOn);
+    expect(micOnCall).toHaveBeenCalledTimes(micOn ? 0 : 1);
+    expect(micOffCall).toHaveBeenCalledTimes(micOn ? 1 : 0);
     expect(devices.current.micOn).toBe(!micOn);
   });
 
   it('reste « allumé » quand le micro ne se coupe pas', async () => {
-    setMicrophone.mockRejectedValue(new Error('hors ligne'));
+    micOffCall.mockRejectedValue(new Error('hors ligne'));
     const devices = await join({ micOn: true });
 
     await act(async () => devices.current.toggleMic());
@@ -174,7 +177,7 @@ describe('les deux bascules', () => {
   });
 
   it('revient à « coupé » quand le micro ne s’ouvre pas, et le dit', async () => {
-    setMicrophone.mockRejectedValue(REFUSED);
+    micOnCall.mockRejectedValue(REFUSED);
     const devices = await join({ micOn: false });
 
     await act(async () => devices.current.toggleMic());
@@ -200,6 +203,17 @@ describe("l'accès donné en séance", () => {
     expect(announce).toHaveBeenCalledTimes(1);
   });
 
+  // Une invite laissée longtemps à l'écran provoque une reconnexion. On n'a pas
+  // quitté pour autant : mesuré, le service ne démarrait jamais.
+  it.each(TOUCHES)("s'annonce aussi pendant une reconnexion (%s)", async (_label, touch) => {
+    const devices = await join({ micOn: false, cameraOn: false });
+    ROOM.state = ConnectionState.SignalReconnecting;
+
+    await act(async () => touch(devices.current));
+
+    expect(announce).toHaveBeenCalledTimes(1);
+  });
+
   // Le service arrêté au départ repartirait, et sa notification avec lui.
   it.each(TOUCHES)("ne s'annonce plus quand on a quitté (%s)", async (_label, touch) => {
     const devices = await join({ micOn: false, cameraOn: false });
@@ -212,7 +226,7 @@ describe("l'accès donné en séance", () => {
 
   it.each(TOUCHES)("ne s'annonce pas quand il est refusé (%s)", async (_label, touch) => {
     turnOn.mockRejectedValue(REFUSED);
-    setMicrophone.mockRejectedValue(REFUSED);
+    micOnCall.mockRejectedValue(REFUSED);
     const devices = await join({ micOn: false, cameraOn: false });
 
     await act(async () => touch(devices.current));

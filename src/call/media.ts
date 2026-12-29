@@ -7,10 +7,6 @@ import { readCameras, type CameraChoice } from 'src/call/devices';
 // le `'front'`/`'back'` d'AndroidX.
 export type FacingMode = 'user' | 'environment';
 
-export async function setMicrophoneEnabled(room: Room, enabled: boolean): Promise<void> {
-  await room.localParticipant.setMicrophoneEnabled(enabled);
-}
-
 // Passe par `mediaDevices.enumerateDevices()`, jamais par
 // `Room.getLocalDevices` : celui-ci acquiert `getUserMedia` dès que sa liste
 // filtrée est vide, ce qui allume le micro pour rien.
