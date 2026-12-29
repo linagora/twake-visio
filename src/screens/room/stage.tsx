@@ -394,7 +394,13 @@ function VideoTile({
           // veut alors, pas la première lettre d'une chaîne traduite.
           <View style={styles.avatarLayer}>
             <View testID={`tile-avatar-${tile.key}`} style={styles.avatar}>
-              <Text testID={`tile-avatar-${tile.key}-text`} style={styles.avatarText}>
+              <Text
+                // Même raison que dans `initialsAvatar.tsx` : le cercle, lui, ne
+                // grandit pas.
+                allowFontScaling={false}
+                testID={`tile-avatar-${tile.key}-text`}
+                style={styles.avatarText}
+              >
                 {initialsOf(tile.name)}
               </Text>
             </View>

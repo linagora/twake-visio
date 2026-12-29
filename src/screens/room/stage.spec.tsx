@@ -966,6 +966,14 @@ describe('cercle d’initiales', () => {
   });
 });
 
+describe('pastille et grands caractères', () => {
+  it('garde la taille des initiales quand le téléphone agrandit les textes', async () => {
+    await renderStage(layout(tile('ada:camera', { track: null, name: 'Ada' })));
+
+    expect(screen.getByTestId('tile-avatar-ada:camera-text')).toHaveProp('allowFontScaling', false);
+  });
+});
+
 describe('badge de nom', () => {
   it('nomme aussi les tuiles qui ont une image', async () => {
     // Le carton nommé ne paraissait que sans image ; le badge, lui, est sur

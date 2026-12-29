@@ -43,6 +43,12 @@ const BACK_SURFACE = 'rgba(255, 255, 255, 0.08)';
 const CONTROL_SURFACE = 'rgba(255, 255, 255, 0.1)';
 const NAME_SURFACE = 'rgba(255, 255, 255, 0.07)';
 const FOOTER_PADDING = 18;
+const CONTROL_SIZE = 54;
+const BAR_BOTTOM = 16;
+const PREVIEW_GAP = 12;
+// Cet écran ne défile pas. iOS sait tripler les textes : le pied prendrait alors
+// toute la hauteur, et l'aperçu disparaîtrait avec les commandes qu'il porte.
+const MAX_TEXT_SCALE = 2;
 
 const styles = StyleSheet.create({
   back: {
@@ -54,7 +60,7 @@ const styles = StyleSheet.create({
     width: 40,
   },
   bar: {
-    bottom: 16,
+    bottom: BAR_BOTTOM,
     flexDirection: 'row',
     // 28 entre les GROUPES, 12 à l'intérieur : c'est ce rapport qui fait lire
     // deux blocs plutôt que quatre boutons. Un écart identique partout et le
@@ -69,10 +75,10 @@ const styles = StyleSheet.create({
   control: {
     alignItems: 'center',
     backgroundColor: CONTROL_SURFACE,
-    borderRadius: 27,
-    height: 54,
+    borderRadius: CONTROL_SIZE / 2,
+    height: CONTROL_SIZE,
     justifyContent: 'center',
-    width: 54,
+    width: CONTROL_SIZE,
   },
   controlOff: { backgroundColor: tokens.color.danger },
   errorRoot: {
@@ -115,12 +121,15 @@ const styles = StyleSheet.create({
   previewIdle: {
     alignItems: 'center',
     flex: 1,
-    gap: 12,
+    gap: PREVIEW_GAP,
     justifyContent: 'center',
+    // `bar` est posée par-dessus : la place qu'elle prend n'est pas au libellé.
+    paddingBottom: BAR_BOTTOM + CONTROL_SIZE + PREVIEW_GAP,
     paddingHorizontal: tokens.spacing.lg,
   },
   previewLabel: {
-    color: tokens.color.muted,
+    // Pas `muted` : 3,9:1 sur ce fond, et ce libellé dit parfois quoi faire.
+    color: tokens.color.textDark,
     fontFamily: tokens.font.semiBold,
     fontSize: 13,
     textAlign: 'center',
@@ -449,7 +458,12 @@ export function PrejoinScreen(): React.ReactElement {
         >
           <MaterialCommunityIcons color={tokens.color.textDark} name="chevron-left" size={20} />
         </Pressable>
-        <Text numberOfLines={1} style={styles.roomName} testID="prejoin-room-name">
+        <Text
+          maxFontSizeMultiplier={MAX_TEXT_SCALE}
+          numberOfLines={1}
+          style={styles.roomName}
+          testID="prejoin-room-name"
+        >
           {getRoomLabel(room)}
         </Text>
       </View>
@@ -460,9 +474,13 @@ export function PrejoinScreen(): React.ReactElement {
           // cours, permission refusée — et une seule chose à montrer : qui l'on
           // est. L'avatar vaut mieux qu'un rectangle noir, qui se lit comme une
           // panne.
-          <View style={styles.previewIdle}>
+          <View style={styles.previewIdle} testID="prejoin-preview-idle">
             <InitialsAvatar name={name} size="lg" testID="prejoin-avatar" />
-            <Text style={styles.previewLabel} testID="prejoin-camera-label">
+            <Text
+              maxFontSizeMultiplier={MAX_TEXT_SCALE}
+              style={styles.previewLabel}
+              testID="prejoin-camera-label"
+            >
               {getCameraLabel()}
             </Text>
           </View>
@@ -566,7 +584,11 @@ export function PrejoinScreen(): React.ReactElement {
         testID="prejoin-footer"
       >
         <View style={styles.nameCard}>
-          <Text style={styles.nameLabel} testID="prejoin-name-label">
+          <Text
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
+            style={styles.nameLabel}
+            testID="prejoin-name-label"
+          >
             {t('prejoin.yourName')}
           </Text>
           {/* Un invité choisit ce que les autres liront ; un compte le porte
@@ -576,6 +598,7 @@ export function PrejoinScreen(): React.ReactElement {
               accepterait 255. */}
           {visitor?.kind === 'guest' ? (
             <TextInput
+              maxFontSizeMultiplier={MAX_TEXT_SCALE}
               maxLength={50}
               onChangeText={setName}
               placeholder={t('prejoin.yourNamePrompt')}
@@ -585,7 +608,12 @@ export function PrejoinScreen(): React.ReactElement {
               value={name}
             />
           ) : (
-            <Text numberOfLines={1} style={styles.nameValue} testID="prejoin-name">
+            <Text
+              maxFontSizeMultiplier={MAX_TEXT_SCALE}
+              numberOfLines={1}
+              style={styles.nameValue}
+              testID="prejoin-name"
+            >
               {name}
             </Text>
           )}
@@ -607,6 +635,7 @@ export function PrejoinScreen(): React.ReactElement {
         {visitor?.kind !== 'guest' || name.trim().length > 0 ? (
           <Button
             buttonColor={tokens.color.brandStrong}
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
             mode="contained"
             onPress={() => void handleJoin()}
             style={styles.join}
@@ -617,7 +646,11 @@ export function PrejoinScreen(): React.ReactElement {
           </Button>
         ) : null}
         {joinFailure === null ? null : (
-          <Text style={styles.joinError} testID="prejoin-join-error">
+          <Text
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
+            style={styles.joinError}
+            testID="prejoin-join-error"
+          >
             {t(joinFailure)}
           </Text>
         )}
@@ -629,7 +662,7 @@ export function PrejoinScreen(): React.ReactElement {
           onPress={() => void openBrowserAsync(TERMS_OF_USE_URL)}
           testID="prejoin-terms-btn"
         >
-          <Text style={styles.terms} testID="prejoin-terms">
+          <Text maxFontSizeMultiplier={MAX_TEXT_SCALE} style={styles.terms} testID="prejoin-terms">
             {t('prejoin.acceptTerms')}
           </Text>
         </Pressable>

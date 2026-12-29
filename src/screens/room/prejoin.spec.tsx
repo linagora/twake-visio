@@ -628,8 +628,49 @@ describe('PrejoinScreen', () => {
       preferences.readPreferences.mockReturnValue({ ...DEFAULT_PREFS, cameraOffOnJoin: true });
       await ready();
       expect(screen.getByTestId('prejoin-camera-label')).toHaveStyle({
-        color: tokens.color.muted,
+        color: tokens.color.textDark,
       });
+    });
+
+    // Les commandes sont posées PAR-DESSUS l'aperçu : sans cette réserve, un
+    // message long passe derrière elles dès que le téléphone agrandit les textes.
+    it('garde le libellé de l’aperçu au-dessus des commandes', async () => {
+      preferences.readPreferences.mockReturnValue({ ...DEFAULT_PREFS, cameraOffOnJoin: true });
+      await ready();
+      expect(screen.getByTestId('prejoin-preview-idle')).toHaveStyle({ paddingBottom: 82 });
+    });
+
+    // Cet écran ne défile pas : au-delà du double, le pied prend toute la place
+    // et l'aperçu disparaît, avec les commandes de la caméra et du micro.
+    it('plafonne l’agrandissement des textes au double', async () => {
+      preferences.readPreferences.mockReturnValue({ ...DEFAULT_PREFS, cameraOffOnJoin: true });
+      await ready();
+      for (const id of [
+        'prejoin-room-name',
+        'prejoin-camera-label',
+        'prejoin-name-label',
+        'prejoin-name',
+        'join-call-btn-text',
+        'prejoin-terms',
+      ]) {
+        expect(screen.getByTestId(id)).toHaveProp('maxFontSizeMultiplier', 2);
+      }
+    });
+
+    it('plafonne aussi l’agrandissement du nom saisi par un invité', async () => {
+      jest.spyOn(visitor, 'getVisitor').mockReturnValue(GUEST);
+      jest.spyOn(rooms, 'fetchRoom').mockResolvedValue(ROOM);
+      await render(prejoin());
+      await waitFor(() => expect(screen.getByTestId('prejoin-name-input')).toBeOnTheScreen());
+      expect(screen.getByTestId('prejoin-name-input')).toHaveProp('maxFontSizeMultiplier', 2);
+    });
+
+    it('plafonne aussi l’agrandissement d’un échec d’entrée', async () => {
+      jest.spyOn(rooms, 'joinRoom').mockResolvedValue({ ok: false, error: { kind: 'network' } });
+      await ready();
+      await fireEvent.press(screen.getByTestId('join-call-btn'));
+      await waitFor(() => expect(screen.getByTestId('prejoin-join-error')).toBeOnTheScreen());
+      expect(screen.getByTestId('prejoin-join-error')).toHaveProp('maxFontSizeMultiplier', 2);
     });
 
     // PAS `ready()` : un invité de nom vide ne rend JAMAIS `join-call-btn`,

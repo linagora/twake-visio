@@ -43,6 +43,10 @@ export const CALL_SURFACE_TINT = 'rgba(255, 255, 255, 0.09)';
 // dans `waitingBanner.tsx`.
 export const CALL_SURFACE_HAIRLINE = 'rgba(255, 255, 255, 0.1)';
 
+// La place de l'en-tête est comptée. iOS sait tripler les textes : le nombre de
+// participants sortirait alors de sa pastille.
+const MAX_TEXT_SCALE = 2;
+
 const styles = StyleSheet.create({
   identity: { flexShrink: 1, gap: 3 },
   // La cible garde 32 dp de côté plus un `hitSlop` de 8 : 48 dp de zone
@@ -171,7 +175,12 @@ export function CallHeader({
     <View style={styles.root} testID="call-header">
       <View style={styles.identity}>
         <View style={styles.titleRow}>
-          <Text numberOfLines={1} style={styles.title} testID="call-header-title">
+          <Text
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
+            numberOfLines={1}
+            style={styles.title}
+            testID="call-header-title"
+          >
             {title}
           </Text>
           {/* Des `Pressable` nus, comme la pastille des participants juste à
@@ -214,7 +223,11 @@ export function CallHeader({
         </View>
         <View style={styles.meta}>
           <View style={styles.live} testID="call-header-live" />
-          <Text style={styles.timer} testID="call-header-timer">
+          <Text
+            maxFontSizeMultiplier={MAX_TEXT_SCALE}
+            style={styles.timer}
+            testID="call-header-timer"
+          >
             {formatElapsed(elapsedSeconds)}
           </Text>
         </View>
@@ -232,7 +245,11 @@ export function CallHeader({
           size={15}
           testID="call-header-participants-glyph"
         />
-        <Text style={styles.participantsCount} testID="call-header-participants-count">
+        <Text
+          maxFontSizeMultiplier={MAX_TEXT_SCALE}
+          style={styles.participantsCount}
+          testID="call-header-participants-count"
+        >
           {countLabel}
         </Text>
       </Pressable>
