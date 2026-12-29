@@ -26,12 +26,18 @@ supprimé.
 
 | workflow                                | déclencheur                | ce qu'il fait                                                                                                                                           |
 | --------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/release-ios.yml`     | tag `vX.Y.Z`, ou à la main | `prebuild` → `pod install` → `fastlane ios distribute` : `match` → `gym` → `pilot` (TestFlight)                                                         |
+| `.github/workflows/release-ios.yml`     | tag `vX.Y.Z`, ou à la main | `prebuild` → `pod install` → `fastlane ios distribute` : certificat (`match`) et profil (Apple) → `gym` → `pilot` (TestFlight)                          |
 | `.github/workflows/release-android.yml` | tag `vX.Y.Z`, ou à la main | `prebuild` → décodage du keystore → `fastlane android distribute` : APK signé → Firebase. AAB → Play interne en option. APK attaché à la Release GitHub |
 
-Un troisième, `provision-ios.yml`, ne se lance **qu'à la main** : il crée les
-profils `match` manquants, en écriture. Les lanes de publication, elles, sont en
-`readonly` — la CI ne fabrique jamais de certificat.
+Un troisième, `provision-ios.yml`, ne se lance **qu'à la main** : il crée chez
+Apple le profil manquant. La lane de publication, elle, est en `readonly` : la CI
+ne fabrique jamais de certificat.
+
+**Changer une capacité de l'App ID invalide le profil.** Il faut alors relancer
+`provision-ios.yml`, sans quoi la publication s'arrête sur « No matching
+provisioning profile found ». Pour éprouver la signature sans rien envoyer aux
+testeurs, lancer `release-ios.yml` à la main sur la branche, avec
+`send_to_testflight` décoché.
 
 **Numérotation** : version marketing = le tag (`v0.8.0` → `0.8.0`), numéro de
 build = le `run_number` de la CI, qui est monotone. Un `versionCode` figé serait

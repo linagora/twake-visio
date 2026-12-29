@@ -21,6 +21,8 @@ APP_IDENTIFIER = "com.linagora.twakevisio"
 XCODE_PROJECT = "TwakeVisio.xcodeproj"
 XCODE_WORKSPACE = "TwakeVisio.xcworkspace"
 XCODE_SCHEME = "TwakeVisio"
+# Le nom que `match` donne au profil App Store, chez Apple comme dans son dépôt.
+PROVISIONING_PROFILE = "match AppStore #{APP_IDENTIFIER}"
 
 # Les limites des deux magasins, en caractères.
 LISTING_LIMITS = {
@@ -151,6 +153,11 @@ platform :ios do
   # La lane de publication, elle, est en lecture seule — la CI ne fabrique
   # jamais de certificat.
   #
+  # À relancer chaque fois qu'une capacité de l'App ID change : le profil est
+  # alors invalidé. Le nouveau est créé chez Apple, mais son dépôt dans git est
+  # refusé (« marked as read only ») et la lane finit quand même au vert,
+  # constaté le 2026-12-29. Sans conséquence : la publication le prend chez Apple.
+  #
   # PRÉALABLE : l'App ID doit déjà porter ses capacités dans le portail Apple.
   # `match` provisionne des profils, il n'active PAS de capacités.
   desc "Crée les profils match manquants (mode écriture)"
@@ -188,11 +195,25 @@ platform :ios do
       is_key_content_base64: true
     )
 
+    # Le certificat vient du dépôt match, le profil vient d'Apple. La clé de la
+    # CI n'ouvre ce dépôt qu'en lecture : un profil refait n'y arrive jamais, et
+    # celui qui y reste est périmé dès qu'une capacité de l'App ID change.
     match(
       type: "appstore",
       app_identifier: [APP_IDENTIFIER],
       git_url: ENV["MATCH_GIT_URL"],
       api_key: api_key,
+      readonly: true,
+      skip_provisioning_profiles: true
+    )
+
+    # `readonly` : sans profil valide, on échoue ici. En créer un reste le
+    # travail de `provision`.
+    get_provisioning_profile(
+      app_identifier: APP_IDENTIFIER,
+      api_key: api_key,
+      provisioning_name: PROVISIONING_PROFILE,
+      ignore_profiles_with_different_name: true,
       readonly: true
     )
 
@@ -237,15 +258,18 @@ platform :ios do
       #
       # Reprendre le commentaire de Drive sans reprendre sa CONDITION, c'était
       # hériter d'une conclusion sans son hypothèse.
-      xcargs: "DEVELOPMENT_TEAM='#{ENV["APPLE_TEAM_ID"]}' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' PROVISIONING_PROFILE_SPECIFIER='match AppStore #{APP_IDENTIFIER}'",
+      xcargs: "DEVELOPMENT_TEAM='#{ENV["APPLE_TEAM_ID"]}' CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' PROVISIONING_PROFILE_SPECIFIER='#{PROVISIONING_PROFILE}'",
       export_options: {
         teamID: ENV["APPLE_TEAM_ID"],
         signingStyle: "manual",
         provisioningProfiles: {
-          APP_IDENTIFIER => "match AppStore #{APP_IDENTIFIER}"
+          APP_IDENTIFIER => PROVISIONING_PROFILE
         }
       }
     )
+
+    # Pour éprouver la signature d'une branche sans rien envoyer aux testeurs.
+    next if ENV["SEND_TO_TESTFLIGHT"] == "false"
 
     # Envoi TestFlight INTERNE d'abord : immédiat, sans groupe externe ni revue
     # Beta. `distribute_external` et un groupe se rajoutent une fois les
