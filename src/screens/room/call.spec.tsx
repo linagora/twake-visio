@@ -25,6 +25,7 @@ import { deferToCurrentMeeting } from 'src/navigation/currentMeeting';
 import * as titles from 'src/rooms/titles';
 import { resetPreferences, writePreference } from 'src/settings/preferences';
 import { CallScreen } from './call';
+import { CHAT_FOOTER_HEIGHT } from './chatPanel';
 import { BAR_SURFACE_COLOR } from './controlBar';
 
 // `getAllByTestId` rend un tableau ; `noUncheckedIndexedAccess` refuse d'y
@@ -922,6 +923,22 @@ describe('CallScreen, copie du lien', () => {
     await waitFor(() =>
       expect(screen.getByTestId('call-notice')).toHaveTextContent('call.linkCopied'),
     );
+  });
+
+  // Posé sur la barre, il cachait micro, caméra et « Quitter » pendant sept
+  // secondes, et l'appui sur le bouton rouge se perdait.
+  it('le dit au-dessus de la barre de commandes', async () => {
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('call-header-copy')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('call-header-copy'));
+    await waitFor(() => expect(screen.getByTestId('call-notice')).toBeTruthy());
+
+    const stacked = screen.getAllByTestId(/^call-(notice|controls)$/);
+
+    expect(stacked.map((element) => element.props.testID)).toEqual([
+      'call-notice',
+      'call-controls',
+    ]);
   });
 });
 
@@ -3578,6 +3595,10 @@ describe('CallScreen — le chat', () => {
       expect(screen.getByTestId('call-notice')).toHaveTextContent('chat.sendFailed'),
     );
     expect(screen.getByTestId('chat-input').props.value).toBe('bonjour');
+    // Et sans couvrir la zone où l'on va le renvoyer.
+    expect(screen.getByTestId('call-notice-anchor').children[0]).toHaveStyle({
+      paddingBottom: CHAT_FOOTER_HEIGHT,
+    });
   });
 
   it('efface l’avertissement quand un envoi suivant réussit', async () => {
@@ -3737,6 +3758,22 @@ describe('CallScreen, les encoches', () => {
     expect(screen.getByTestId('leave-btn').parent).toBeTruthy();
     expect(screen.getByTestId('mic-toggle')).toBeTruthy();
     expect(screen.getByTestId('call-controls')).toHaveStyle({ paddingBottom: 38 });
+  });
+
+  // En plein écran la barre disparaît, et l'écart qu'elle portait avec elle.
+  it('écarte aussi le message bref, une fois la barre masquée', async () => {
+    mockRoom.remoteParticipants.set('u-ada', remoteParticipant('u-ada', 'Ada'));
+    await render(withInsets(<CallScreen />));
+    await measureStage(PORTRAIT_BOX);
+    await waitFor(() => expect(screen.getByTestId('tile-u-ada:camera')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('call-header-copy'));
+    await waitFor(() => expect(screen.getByTestId('call-notice')).toBeTruthy());
+    const anchor = screen.getByTestId('call-notice-anchor');
+    expect(anchor.children[0]).toHaveStyle({ paddingBottom: 0 });
+
+    await enterFullscreen('u-ada:camera');
+
+    expect(anchor.children[0]).toHaveStyle({ paddingBottom: 34 });
   });
 });
 

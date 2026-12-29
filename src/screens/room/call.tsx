@@ -11,7 +11,7 @@ import React, {
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
 import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
+import { ActivityIndicator, Button, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { toggleHand } from 'src/api/hand';
@@ -61,6 +61,7 @@ import { firstWaiting } from 'src/rooms/waitingQueue';
 import { CallControlBar } from 'src/screens/room/callControlBar';
 import { CallPanels, type Panel } from 'src/screens/room/callPanels';
 import { CallHeader } from 'src/screens/room/callHeader';
+import { CallNotice } from 'src/screens/room/callNotice';
 import { HandBanner } from 'src/screens/room/handBanner';
 import { LeaveSheet } from 'src/screens/room/leaveSheet';
 import { RaisedHandsBanner } from 'src/screens/room/raisedHandsBanner';
@@ -1206,7 +1207,7 @@ export function CallScreen(): React.ReactElement {
           d'alors ; il ne décrit plus celui-ci, puisqu'une main levée qu'on ne
           voit pas est MANQUÉE et non mensongère, et qu'elle survit désormais
           quand même. Ce critère-là n'a pas disparu pour autant : il reste la
-          raison — distincte — du message de reconnexion et de la `Snackbar`
+          raison — distincte — du message de reconnexion et de `CallNotice`
           plus bas. Deux raisons de survivre, donc, et non une seule.)
 
           Une ternaire, et non une prop `hidden` comme celle de
@@ -1304,7 +1305,7 @@ export function CallScreen(): React.ReactElement {
           réponse DE VOUS ; ce message-ci n'en attend aucune. Il survit parce
           que son absence rendrait l'écran TROMPEUR : une image figée sans rien
           qui dise pourquoi se lit exactement comme un plantage. Même raison
-          pour le `Snackbar` plus bas.
+          pour `CallNotice`, juste après.
 
           Deux critères, donc, et non un seul — et ni l'un ni l'autre n'est
           « ce qui n'offre aucune commande » : `RecordingIndicator` n'en offre
@@ -1324,6 +1325,16 @@ export function CallScreen(): React.ReactElement {
           </Text>
         </View>
       ) : null}
+
+      {/* Une seule case pour cinq actions — modération et changement de caméra —
+          qui ne partent qu'un geste à la fois : deux messages se
+          superposeraient au même endroit de l'écran. */}
+      <CallNotice
+        message={notice === null ? null : t(notice.key)}
+        isChatOpen={panel === 'chat'}
+        isBarHidden={fullscreenTile !== null}
+        onNoticeDismiss={() => setNotice(null)}
+      />
 
       {/* Toujours montée, `hidden` seul bascule : c'est la barre elle-même qui
           rend `null` en plein écran. Une ternaire ici la démonterait, et avec
@@ -1369,14 +1380,6 @@ export function CallScreen(): React.ReactElement {
       {fullscreenTile === null ? (
         <ReactionOverlay reactions={reactions} chatOpen={panel === 'chat'} />
       ) : null}
-
-      {/* Toujours montée, comme le veut l'exemple de `react-native-paper` :
-          seul `visible` bascule. Une seule case pour cinq actions — modération
-          et changement de caméra — qui ne partent qu'un geste à la fois. Deux
-          Snackbars se superposeraient au même endroit de l'écran. */}
-      <Snackbar testID="call-notice" visible={notice !== null} onDismiss={() => setNotice(null)}>
-        {notice !== null ? t(notice.key) : ''}
-      </Snackbar>
     </KeyboardAvoidingView>
   );
 }
