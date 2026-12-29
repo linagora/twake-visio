@@ -211,5 +211,6 @@
   "join.pasteHelp": "Collez le lien reçu : le code se remplit tout seul.",
   "join.pasteHelpWithServer": "Collez le lien reçu : le serveur et le code se remplissent tout seuls.",
   "join.or": "ou",
-  "join.otherServer": "Autre serveur ?"
+  "join.otherServer": "Autre serveur ?",
+  "prejoin.acceptTerms": "En rejoignant, vous acceptez les conditions d'utilisation"
 }

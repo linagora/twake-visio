@@ -1,5 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { openBrowserAsync } from 'expo-web-browser';
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RTCView } from '@livekit/react-native-webrtc';
@@ -16,6 +17,7 @@ import { computeEntryQuery } from 'src/call/entryChoices';
 import { stashRoomAccess } from 'src/call/pendingAccess';
 import type { Room } from 'src/call/types';
 import { useCameraPreview } from 'src/call/cameraPreview';
+import { TERMS_OF_USE_URL } from 'src/constants';
 import { rememberVisit } from 'src/rooms/journal';
 import {
   applyEffect,
@@ -112,6 +114,13 @@ const styles = StyleSheet.create({
   previewLabel: { color: tokens.color.muted, fontFamily: tokens.font.semiBold, fontSize: 13 },
   root: { backgroundColor: tokens.color.backgroundDark, flex: 1 },
   roomName: { color: tokens.color.textDark, fontFamily: tokens.font.extraBold, fontSize: 16 },
+  terms: {
+    color: tokens.color.textDark,
+    fontFamily: tokens.font.medium,
+    fontSize: 12.5,
+    textAlign: 'center',
+    textDecorationLine: 'underline',
+  },
   video: { flex: 1 },
 });
 
@@ -575,6 +584,18 @@ export function PrejoinScreen(): React.ReactElement {
             {t(joinFailure)}
           </Text>
         )}
+        {/* Ici plutôt qu'à l'accueil : un compte déjà connecté et un invité
+            arrivé par un lien ne passent pas par l'accueil, tous passent ici. */}
+        <Pressable
+          accessibilityRole="link"
+          hitSlop={12}
+          onPress={() => void openBrowserAsync(TERMS_OF_USE_URL)}
+          testID="prejoin-terms-btn"
+        >
+          <Text style={styles.terms} testID="prejoin-terms">
+            {t('prejoin.acceptTerms')}
+          </Text>
+        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
