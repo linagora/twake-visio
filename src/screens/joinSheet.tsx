@@ -181,7 +181,11 @@ export function JoinSheet({
 
   function handleSubmit(): void {
     const slug = formatCodeSlug(code);
-    if (slug !== null) onJoinRoom({ slug, host });
+    if (slug === null) return;
+    onJoinRoom({ slug, host });
+    // La feuille reste montée sous la réunion : elle s'ouvrira vide la fois
+    // suivante, et non sur le code de celle qu'on vient de quitter.
+    setCode('');
   }
 
   function handleHostChangePress(): void {

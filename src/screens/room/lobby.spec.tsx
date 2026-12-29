@@ -16,12 +16,13 @@ import { LobbyScreen } from './lobby';
 // `jest.mock` au-dessus des déclarations et n'autorise dans la fabrique que
 // les identifiants correspondant à /^mock/i. Un `jest.fn()` créé dans la
 // fabrique serait recréé à chaque rendu, donc inobservable.
+const mockDismissTo = jest.fn();
 const mockReplace = jest.fn();
 // Un routeur STABLE, comme le vrai : `useRouter` d'expo-router rend le même
 // objet à chaque rendu (`hooks/useRouter.js` rend le `router` du module). La
 // boucle de la salle d'attente en dépend ; un double recréé à chaque rendu la
 // relancerait à chaque rendu, et chaque relance enverrait une demande.
-const mockRouter = { replace: mockReplace };
+const mockRouter = { dismissTo: mockDismissTo, replace: mockReplace };
 let mockParams: { slug: string; camera?: string; mic?: string } = { slug: 'reunion' };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
@@ -64,6 +65,7 @@ const ACCEPTED = {
 
 beforeEach(() => {
   jest.restoreAllMocks();
+  mockDismissTo.mockClear();
   mockReplace.mockClear();
   mockParams = { slug: 'reunion' };
   jest.spyOn(accounts, 'getActiveAccount').mockReturnValue(ACCOUNT as never);
@@ -931,7 +933,7 @@ describe('LobbyScreen, la sortie', () => {
 
     await fireEvent.press(screen.getByTestId('lobby-leave-btn'));
 
-    expect(mockReplace).toHaveBeenCalledWith('/home');
+    expect(mockDismissTo).toHaveBeenCalledWith('/home');
   });
 
   // L'autre polarité de la fermeture de session invitée par la Revue de la
@@ -972,7 +974,7 @@ describe('LobbyScreen, quand on demande une réunion', () => {
     });
 
     expect(open).not.toHaveBeenCalled();
-    expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockDismissTo).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -989,7 +991,7 @@ describe('LobbyScreen, quand on demande une réunion', () => {
     });
 
     expect(open).toHaveBeenCalledTimes(1);
-    expect(mockReplace).toHaveBeenCalledWith('/home');
+    expect(mockDismissTo).toHaveBeenCalledWith('/home');
   });
 
   it("quitte la file sans rien demander, puis ouvre l'autre", async () => {
@@ -1000,7 +1002,7 @@ describe('LobbyScreen, quand on demande une réunion', () => {
     await render(<LobbyScreen />);
     await waitFor(() => expect(screen.getByTestId('lobby-waiting')).toBeTruthy());
     const order: string[] = [];
-    mockReplace.mockImplementationOnce((route: string) => void order.push(route));
+    mockDismissTo.mockImplementationOnce((route: string) => void order.push(route));
 
     await act(async () => {
       deferToCurrentMeeting('/room/ailleurs/prejoin', () => void order.push('ouvre'));
@@ -1063,7 +1065,7 @@ describe("la salle d'attente en invité", () => {
 
     await fireEvent.press(screen.getByTestId('lobby-leave-btn'));
 
-    expect(mockReplace).toHaveBeenCalledWith('/welcome');
+    expect(mockDismissTo).toHaveBeenCalledWith('/welcome');
   });
 
   // REVUE Tâche 8, Important 1 : sans `endGuestSession()`, MMKV garde le

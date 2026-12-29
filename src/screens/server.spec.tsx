@@ -7,13 +7,15 @@ import * as login from 'src/auth/login';
 import * as emailResolution from 'src/instance/emailResolution';
 import { ServerScreen } from './server';
 
-const mockReplace = jest.fn();
 const mockDismissTo = jest.fn();
 let mockCurrentRoute = 'server';
 jest.mock('expo-router', () => ({
   useNavigationContainerRef: () => ({ getCurrentRoute: () => ({ name: mockCurrentRoute }) }),
-  useRouter: () => ({ dismissTo: mockDismissTo, replace: mockReplace }),
+  useRouter: () => ({ dismissTo: mockDismissTo }),
 }));
+// Ce qu'il fait de la pile d'écrans se vérifie dans `enterHome.spec.tsx`.
+const mockEnterHome = jest.fn();
+jest.mock('src/navigation/enterHome', () => ({ enterHome: () => mockEnterHome() }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
@@ -90,7 +92,7 @@ describe('ServerScreen', () => {
       expect(connect).toHaveBeenCalledWith('https://meet.linagora.com', 'ada@linagora.com');
     });
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/home');
+      expect(mockEnterHome).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -124,7 +126,7 @@ describe('ServerScreen', () => {
       expect(connect).toHaveBeenCalledWith('https://meet.example.org', 'ada@example.org');
     });
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith('/home');
+      expect(mockEnterHome).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -243,7 +245,7 @@ describe('ServerScreen', () => {
 
     await fireEvent.press(screen.getByTestId('server-header-back'));
 
-    expect(mockReplace).toHaveBeenCalledWith('/welcome');
+    expect(mockDismissTo).toHaveBeenCalledWith('/welcome');
   });
 });
 

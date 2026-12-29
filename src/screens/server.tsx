@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { signIn, type LoginError } from 'src/auth/login';
 import type { TextKey } from 'src/i18n/keys';
 import { fetchServerUrlForEmail } from 'src/instance/emailResolution';
+import { enterHome } from 'src/navigation/enterHome';
 import { useLeaveCallback } from 'src/navigation/leaveCallback';
 import { ScreenHeader } from 'src/ui/screenHeader';
 import { tokens } from 'src/ui/tokens';
@@ -104,7 +105,7 @@ export function ServerScreen(): React.ReactElement {
     const hint = email.trim();
     const result = await signIn(serverUrl, hint.length > 0 ? hint : undefined);
     if (result.ok) {
-      router.replace('/home');
+      enterHome();
       return;
     }
     if (isInstanceError(result.error)) setManualVisible(true);
@@ -178,7 +179,7 @@ export function ServerScreen(): React.ReactElement {
           ici, et `home` renverrait aussitôt vers l'accueil non authentifié. */}
         <ScreenHeader
           backLabel={t('common.back')}
-          onBackPress={() => router.replace('/welcome')}
+          onBackPress={() => router.dismissTo('/welcome')}
           testID="server-header"
           title={t('welcome.signIn')}
         />

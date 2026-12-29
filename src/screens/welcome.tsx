@@ -9,10 +9,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { startGuestSession } from 'src/auth/guest';
 import { signIn } from 'src/auth/login';
 import { DEFAULT_SERVER_URL, PRIVACY_POLICY_URL } from 'src/constants';
+import { enterHome } from 'src/navigation/enterHome';
 import { useLeaveCallback } from 'src/navigation/leaveCallback';
 import { JoinSheet } from 'src/screens/joinSheet';
 import { BrandTile } from 'src/ui/brandTile';
 import { tokens } from 'src/ui/tokens';
+
+const DEFAULT_HOST = new URL(DEFAULT_SERVER_URL).hostname;
 
 export function WelcomeScreen(): React.ReactElement {
   const { t } = useTranslation();
@@ -23,14 +26,14 @@ export function WelcomeScreen(): React.ReactElement {
   // modifiable depuis l'échappatoire « Changer » de la feuille — Décision 3 du
   // partenaire humain : à la différence de `home.tsx`, cet écran passe
   // `onHostChange`, donc la rangée de serveur s'y rend.
-  const [host, setHost] = useState(() => new URL(DEFAULT_SERVER_URL).hostname);
+  const [host, setHost] = useState(DEFAULT_HOST);
   const [signInError, setSignInError] = useState<string | null>(null);
 
   const handleSignIn = async (): Promise<void> => {
     setSignInError(null);
     const result = await signIn(DEFAULT_SERVER_URL);
     if (result.ok) {
-      router.replace('/home');
+      enterHome();
       return;
     }
     // Pas de « adresse de serveur invalide » ici, à la différence de `/server` :
@@ -141,6 +144,9 @@ export function WelcomeScreen(): React.ReactElement {
           // hôte nu, et tout appel réseau ultérieur construirait une URL
           // malformée en silence.
           startGuestSession(`https://${chosen}`);
+          // Le choix vaut pour cette réunion : cet écran reste ouvert dessous,
+          // et un code tapé au retour viserait sinon l'autre serveur.
+          setHost(DEFAULT_HOST);
           router.push(`/room/${slug}/prejoin`);
         }}
         onSheetDismiss={() => setJoinOpen(false)}

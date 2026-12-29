@@ -31,7 +31,7 @@ const styles = StyleSheet.create({
 // d'une connexion réussie.
 //
 // Il ne fait donc rien et n'a rien à faire : c'est l'écran qui a appelé `signIn`
-// qui poursuit. Succès, son `router.replace('/home')` recouvre celui-ci ; échec,
+// qui poursuit. Succès, `enterHome` retire celui-ci avec les autres ; échec,
 // `useLeaveCallback` ramène à lui, là où l'erreur s'affiche. Donner un rôle à cet
 // écran — lire le code, échanger le jeton — dupliquerait le flux au lieu de le
 // compléter.

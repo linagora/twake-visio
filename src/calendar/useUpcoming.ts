@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 
 import type { CalendarEvent } from 'src/calendar/ics';
 import { loadUpcoming, type UpcomingCause } from 'src/calendar/load';
@@ -58,7 +59,7 @@ export function useUpcomingMeetings(): UpcomingState {
   // afficher indéfiniment ses dernières réunions.
   const loaded = useRef<readonly CalendarEvent[] | null>(null);
 
-  useEffect(() => {
+  const watch = useCallback(() => {
     let cancelled = false;
 
     const publish = (all: readonly CalendarEvent[], now: number): void => {
@@ -81,13 +82,17 @@ export function useUpcomingMeetings(): UpcomingState {
       else hide(outcome.cause, outcome.reason);
     };
 
-    void load();
-    const refresh = setInterval(() => void load(), REFRESH_MS);
-    const tick = setInterval(() => {
+    const republish = (): void => {
       const all = loaded.current;
       if (all === null) return;
       publish(all, Date.now());
-    }, TICK_MS);
+    };
+
+    // Au retour sur l'accueil, le décompte date du moment où on l'a quitté.
+    republish();
+    void load();
+    const refresh = setInterval(() => void load(), REFRESH_MS);
+    const tick = setInterval(republish, TICK_MS);
 
     return () => {
       cancelled = true;
@@ -95,6 +100,10 @@ export function useUpcomingMeetings(): UpcomingState {
       clearInterval(tick);
     };
   }, []);
+
+  // Seulement tant que l'accueil est à l'écran. Il reste monté sous une réunion,
+  // et interrogerait sinon l'agenda chaque minute pendant toute sa durée.
+  useFocusEffect(watch);
 
   return state;
 }

@@ -149,6 +149,18 @@ describe('JoinSheet', () => {
 
       expect(onJoinRoom).toHaveBeenCalledWith({ slug: 'abc-defg-hij', host: 'meet.acme.com' });
     });
+
+    // L'écran qui porte la feuille reste ouvert sous la réunion : sans cela, on
+    // retrouverait au retour le code de la réunion qu'on vient de quitter.
+    it('vide les cases une fois la réunion rejointe', async () => {
+      await render(sheet());
+      await type('ogokmyyqrl');
+
+      await fireEvent.press(screen.getByTestId('join-submit'));
+
+      expect(screen.getByTestId('join-cell-0')).toHaveTextContent('');
+      expect(screen.queryByTestId('join-submit')).toBe(null);
+    });
   });
 
   describe('coller un lien', () => {

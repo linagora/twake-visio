@@ -364,7 +364,7 @@ export function PrejoinScreen(): React.ReactElement {
     leftRef.current = true;
     const current = getVisitor();
     if (current?.kind === 'guest') endGuestSession();
-    router.replace(current?.kind === 'guest' ? '/welcome' : '/home');
+    router.dismissTo(current?.kind === 'guest' ? '/welcome' : '/home');
   };
 
   // Les encoches sont appliquées ICI, sur la racine QUI PEINT LE FOND : un

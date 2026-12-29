@@ -33,9 +33,10 @@ const getUserMedia = mediaDevices.getUserMedia as unknown as jest.Mock;
 
 // babel-plugin-jest-hoist lève l'appel jest.mock au-dessus des const du module :
 // seul un nom préfixé par `mock` peut être référencé depuis la factory.
+const mockDismissTo = jest.fn();
 const mockReplace = jest.fn();
 jest.mock('expo-router', () => ({
-  useRouter: () => ({ replace: mockReplace }),
+  useRouter: () => ({ dismissTo: mockDismissTo, replace: mockReplace }),
   useLocalSearchParams: () => ({ slug: 'reunion' }),
 }));
 jest.mock('react-i18next', () => ({
@@ -125,6 +126,7 @@ const GUEST: visitor.Visitor = {
 
 beforeEach(() => {
   jest.restoreAllMocks();
+  mockDismissTo.mockReset();
   mockReplace.mockReset();
   // `jest.restoreAllMocks()` ne touche PAS un double de module : sans cette
   // remise à zéro, `mock.calls` s'accumule sur tout le fichier et le `light`
@@ -204,7 +206,7 @@ describe('PrejoinScreen', () => {
     expect(screen.getByTestId('prejoin-error')).toHaveTextContent('error.unauthorized');
     expect(screen.queryByTestId('prejoin-loading')).toBeNull();
     await fireEvent.press(screen.getByTestId('prejoin-leave-btn'));
-    expect(mockReplace).toHaveBeenCalledWith('/home');
+    expect(mockDismissTo).toHaveBeenCalledWith('/home');
   });
 
   it.each([
@@ -429,8 +431,8 @@ describe('PrejoinScreen', () => {
         settle(ADMITTED);
       });
 
-      expect(mockReplace).toHaveBeenCalledTimes(1);
-      expect(mockReplace).toHaveBeenCalledWith('/home');
+      expect(mockReplace).not.toHaveBeenCalled();
+      expect(mockDismissTo).toHaveBeenCalledWith('/home');
       expect(pending.takeRoomAccess('reunion')).toBe(null);
     });
 
@@ -1139,7 +1141,7 @@ describe('le pré-join sans aucun visiteur', () => {
 
     await fireEvent.press(screen.getByTestId('prejoin-leave-btn'));
 
-    expect(mockReplace).toHaveBeenCalledWith('/home');
+    expect(mockDismissTo).toHaveBeenCalledWith('/home');
   });
 });
 
@@ -1165,7 +1167,7 @@ describe('les sorties du pré-join', () => {
 
       await fireEvent.press(screen.getByTestId('prejoin-leave-btn'));
 
-      expect(mockReplace).toHaveBeenCalledWith('/welcome');
+      expect(mockDismissTo).toHaveBeenCalledWith('/welcome');
     });
 
     it("referme la session invité avant de s'en aller", async () => {
@@ -1185,7 +1187,7 @@ describe('les sorties du pré-join', () => {
 
       await fireEvent.press(screen.getByTestId('prejoin-leave-btn'));
 
-      expect(mockReplace).toHaveBeenCalledWith('/home');
+      expect(mockDismissTo).toHaveBeenCalledWith('/home');
       expect(end).not.toHaveBeenCalled();
     });
   });
@@ -1200,7 +1202,7 @@ describe('les sorties du pré-join', () => {
 
       await fireEvent.press(screen.getByTestId('prejoin-back-btn'));
 
-      expect(mockReplace).toHaveBeenCalledWith('/welcome');
+      expect(mockDismissTo).toHaveBeenCalledWith('/welcome');
       expect(end).toHaveBeenCalled();
     });
 
@@ -1211,7 +1213,7 @@ describe('les sorties du pré-join', () => {
 
       await fireEvent.press(screen.getByTestId('prejoin-back-btn'));
 
-      expect(mockReplace).toHaveBeenCalledWith('/home');
+      expect(mockDismissTo).toHaveBeenCalledWith('/home');
       expect(end).not.toHaveBeenCalled();
     });
   });
