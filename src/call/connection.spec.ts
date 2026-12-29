@@ -3,6 +3,7 @@ import { registerGlobals } from '@livekit/react-native';
 import { startAudioRoute, stopAudioRoute } from 'src/call/audioRoute';
 import { startCallService, stopCallService } from 'src/call/callService';
 import { createCallSession, type CallSession } from 'src/call/connection';
+import { ignoreOwnLeave } from 'src/call/ownLeave';
 import type { RoomAccess } from 'src/call/types';
 
 const ACCESS: RoomAccess = {
@@ -44,6 +45,10 @@ jest.mock('src/call/callService', () => ({
   startCallService: jest.fn(async (): Promise<void> => undefined),
   stopCallService: jest.fn(async (): Promise<void> => undefined),
 }));
+
+// `ownLeave.spec.ts` l'éprouve contre le vrai moteur de LiveKit, que la `Room`
+// ci-dessous n'a pas.
+jest.mock('src/call/ownLeave', () => ({ ignoreOwnLeave: jest.fn() }));
 
 jest.mock('livekit-client', () => ({
   Room: class {
@@ -169,6 +174,7 @@ beforeEach(() => {
   jest.mocked(stopAudioRoute).mockReset().mockResolvedValue(undefined);
   jest.mocked(startCallService).mockReset().mockResolvedValue(undefined);
   jest.mocked(stopCallService).mockReset().mockResolvedValue(undefined);
+  jest.mocked(ignoreOwnLeave).mockReset();
 });
 
 afterEach(() => {
@@ -310,6 +316,26 @@ describe('createCallSession — service de premier plan', () => {
     session.dispose();
 
     expect(jest.mocked(stopCallService)).toHaveBeenCalled();
+  });
+});
+
+describe('createCallSession — reconnexion complète', () => {
+  // `Room` peut changer de moteur en se connectant : protéger celui d'avant ne
+  // protégerait rien.
+  it('protège la liaison une fois établie, et non avant', async () => {
+    const order: string[] = [];
+    mockConnect.mockImplementation(async () => {
+      order.push('transport');
+    });
+    jest.mocked(ignoreOwnLeave).mockImplementation(() => {
+      order.push('protection');
+    });
+    const session = createCallSession();
+
+    await session.connect(ACCESS);
+
+    expect(order).toEqual(['transport', 'protection']);
+    expect(ignoreOwnLeave).toHaveBeenCalledWith(session.getRoom());
   });
 });
 
