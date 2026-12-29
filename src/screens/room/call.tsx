@@ -3,7 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as Clipboard from 'expo-clipboard';
-import { KeyboardAvoidingView, Share, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -45,6 +45,7 @@ import { takeRoomAccess } from 'src/call/pendingAccess';
 import type { CallState, RoomAccess } from 'src/call/types';
 import { useCallLayout } from 'src/call/useCallLayout';
 import { useBackPress } from 'src/navigation/useBackPress';
+import { shareMeetingLink } from 'src/rooms/shareLink';
 import { useWaitingParticipants } from 'src/rooms/useWaitingParticipants';
 import { firstWaiting } from 'src/rooms/waitingQueue';
 import { CallControlBar } from 'src/screens/room/callControlBar';
@@ -816,12 +817,7 @@ export function CallScreen(): React.ReactElement {
     // compte, et il est relu à chaque rendu.
     const current = getVisitor();
     if (current === null) return;
-    const url = `${visitorServerUrl(current)}/${slug}`;
-    try {
-      await Share.share({ message: url, url });
-    } catch {
-      // Le partage annulé n'est pas une erreur, et rien à dire de plus.
-    }
+    await shareMeetingLink(`${visitorServerUrl(current)}/${slug}`);
   };
 
   const handleLeave = (): void => {

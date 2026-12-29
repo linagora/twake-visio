@@ -1085,9 +1085,7 @@ describe('le lien de la réunion, depuis la salle d’attente', () => {
     await waitFor(() => expect(screen.getByTestId('lobby-share')).toBeOnTheScreen());
     await fireEvent.press(screen.getByTestId('lobby-share'));
 
-    expect(share).toHaveBeenCalledWith(
-      expect.objectContaining({ url: 'https://meet.acme.com/reunion' }),
-    );
+    expect(share).toHaveBeenCalledWith({ url: 'https://meet.acme.com/reunion' });
   });
 
   // La polarité fausse : un COMPTE partage l'URL de SON instance, pas celle de
@@ -1100,9 +1098,7 @@ describe('le lien de la réunion, depuis la salle d’attente', () => {
     await waitFor(() => expect(screen.getByTestId('lobby-share')).toBeOnTheScreen());
     await fireEvent.press(screen.getByTestId('lobby-share'));
 
-    expect(share).toHaveBeenCalledWith(
-      expect.objectContaining({ url: 'https://meet.linagora.com/reunion' }),
-    );
+    expect(share).toHaveBeenCalledWith({ url: 'https://meet.linagora.com/reunion' });
   });
 
   it('affiche le salon que l’on attend', async () => {

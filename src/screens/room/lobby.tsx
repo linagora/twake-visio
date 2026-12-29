@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { AppState, Pressable, Share, StyleSheet, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, Snackbar, Text } from 'react-native-paper';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Clipboard from 'expo-clipboard';
@@ -13,6 +13,7 @@ import { stashRoomAccess } from 'src/call/pendingAccess';
 import type { ApiError, ApiResult } from 'src/api/types';
 import { endGuestSession } from 'src/auth/guest';
 import { getVisitor, visitorName, visitorServerUrl, type Visitor } from 'src/auth/visitor';
+import { shareMeetingLink } from 'src/rooms/shareLink';
 import { tokens } from 'src/ui/tokens';
 
 // « Personne ne peut ouvrir » est un état du salon, pas une panne : c'est la
@@ -320,11 +321,7 @@ export function LobbyScreen(): React.ReactElement {
   const handleShareLink = async (): Promise<void> => {
     const url = roomUrl();
     if (url === null) return;
-    try {
-      await Share.share({ message: url, url });
-    } catch {
-      // Le partage annulé n'est pas une erreur, et rien à dire de plus.
-    }
+    await shareMeetingLink(url);
   };
 
   // Les cinq états rendent leur CONTENU seul, jamais le cadre. Le bouton de

@@ -932,10 +932,7 @@ describe('CallScreen, partage du lien', () => {
     await fireEvent.press(screen.getByTestId('call-header-share'));
 
     await waitFor(() => {
-      expect(share).toHaveBeenCalledWith({
-        message: 'https://meet.linagora.com/reunion',
-        url: 'https://meet.linagora.com/reunion',
-      });
+      expect(share).toHaveBeenCalledWith({ url: 'https://meet.linagora.com/reunion' });
     });
   });
 
