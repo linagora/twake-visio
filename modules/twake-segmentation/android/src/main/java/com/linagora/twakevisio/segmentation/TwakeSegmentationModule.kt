@@ -75,8 +75,9 @@ class TwakeSegmentationModule : Module() {
       processor.setEffect(
         when (kind) {
           "blur" -> BackgroundEffect.Blur
+          // Un fond illisible ne montre pas la pièce pour autant.
           "image" -> loadBackground(backgroundIndex)?.let { BackgroundEffect.Image(it) }
-            ?: BackgroundEffect.None
+            ?: BackgroundEffect.Blur
           else -> BackgroundEffect.None
         },
       )

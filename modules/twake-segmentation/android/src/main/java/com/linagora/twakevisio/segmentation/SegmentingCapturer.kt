@@ -33,7 +33,8 @@ class SegmentingCapturer(
   /** Ce qu'un effet doit savoir faire : rendre une image, à partir d'une image. */
   fun interface FrameProcessor {
     /**
-     * Rend l'image à publier. Peut rendre `frame` telle quelle.
+     * Rend l'image à publier : `frame` telle quelle sans effet, une image
+     * NEUVE avec un effet, `null` pour n'en publier aucune.
      *
      * **Qui relâche quoi**, parce que s'y tromper plante l'encodeur et non le
      * traitement — donc le symptôme ne désignerait pas la cause :
@@ -43,7 +44,7 @@ class SegmentingCapturer(
      * - une image NEUVE rendue par le processeur est relâchée par le
      *   décorateur, après transmission.
      */
-    fun process(frame: VideoFrame): VideoFrame
+    fun process(frame: VideoFrame): VideoFrame?
   }
 
   override fun initialize(
@@ -69,7 +70,7 @@ class SegmentingCapturer(
     }
 
     override fun onFrameCaptured(frame: VideoFrame) {
-      val processed = frameProcessor.process(frame)
+      val processed = frameProcessor.process(frame) ?: return
       downstream?.onFrameCaptured(processed)
       // On ne relâche QUE ce qu'on a créé. `frame` appartient au capteur
       // délégué, qui la relâche au retour de cette méthode : la relâcher ici

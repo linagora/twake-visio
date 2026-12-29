@@ -9,9 +9,11 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
 import android.os.SystemClock
 import android.util.Log
+import com.google.android.gms.tasks.Task
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.SegmentationMask
 import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
 import org.webrtc.VideoFrame
 import java.util.concurrent.TimeUnit
@@ -23,6 +25,14 @@ sealed interface BackgroundEffect {
   data object Blur : BackgroundEffect
   data class Image(val bitmap: Bitmap) : BackgroundEffect
 }
+
+/** Une détection confiée à MLKit, qui lit `input` tant que `task` n'a pas abouti. */
+private class Detection(
+  val input: Bitmap,
+  val rotation: Int,
+  val startedAt: Long,
+  val task: Task<SegmentationMask>,
+)
 
 /**
  * Le cœur de l'étape 4 : segmenter, puis composer.
@@ -60,6 +70,8 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
   // Réutilisés d'une image à l'autre. Allouer un bitmap par image ferait passer
   // le ramasse-miettes plus souvent que la caméra ne produit d'images.
   private var maskBitmap: Bitmap? = null
+  private var maskAt = 0L
+  private var late: Detection? = null
   private var confidenceScratch = FloatArray(0)
   private var alphaScratch = IntArray(0)
   private var frameCount = 0L
@@ -86,7 +98,7 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
     maskBitmap = null
   }
 
-  override fun process(frame: VideoFrame): VideoFrame {
+  override fun process(frame: VideoFrame): VideoFrame? {
     val current = effect.get()
     // LE chemin rapide, et la raison pour laquelle le décorateur peut rester
     // branché en permanence : aucun effet, aucun travail.
@@ -94,19 +106,18 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
 
     val started = SystemClock.elapsedRealtimeNanos()
     return try {
-      val i420 = frame.buffer.toI420() ?: return frame
+      val i420 = frame.buffer.toI420() ?: return null
       try {
-        val output = composite(i420, current, frame.rotation) ?: return frame
-        VideoFrame(output, frame.rotation, frame.timestampNs)
+        VideoFrame(composite(i420, current, frame.rotation), frame.rotation, frame.timestampNs)
       } finally {
         i420.release()
       }
     } catch (error: Exception) {
-      // Une image ratée ne doit JAMAIS interrompre l'appel : on publie
-      // l'originale. Le journal dit ce qui s'est passé ; l'interlocuteur voit
-      // une image sans effet plutôt qu'un écran noir.
-      Log.w(TAG, "composition échouée, image d'origine publiée", error)
-      frame
+      // JAMAIS l'image d'origine : elle montrerait la pièce aux autres alors
+      // que l'app annonce un effet. La vidéo se fige le temps d'une image, et
+      // l'appel continue.
+      Log.w(TAG, "composition échouée, image sautée", error)
+      null
     } finally {
       frameCount += 1
       totalNanos += SystemClock.elapsedRealtimeNanos() - started
@@ -128,7 +139,7 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
     i420: VideoFrame.I420Buffer,
     current: BackgroundEffect,
     rotation: Int,
-  ): VideoFrame.Buffer? {
+  ): VideoFrame.Buffer {
     val width = i420.width
     val height = i420.height
 
@@ -152,7 +163,7 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
     // masque il n'y a rien à composer, et une condition écrite seulement sur le
     // modulo laisserait passer les images 1 de chaque paire sans jamais rien
     // afficher si la toute première tombait du mauvais côté.
-    val segmentNow = maskBitmap == null || frameCount % SEGMENT_EVERY == 0L
+    val segmentNow = !isMaskFresh() || frameCount % SEGMENT_EVERY == 0L
     val small = when {
       !segmentNow -> null
       sameSize -> full
@@ -163,16 +174,11 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
     // 2. Le masque, reconstruit une image sur deux et conservé entre-temps.
     if (small != null) {
       buildMask(small, rotation)
-      if (small !== full) small.recycle()
+      if (small !== full && small !== late?.input) small.recycle()
     }
-    // Le masque manque encore : la toute première segmentation a échoué ou
-    // expiré. On rend l'image d'origine plutôt qu'une composition sans découpe,
-    // qui montrerait le fond virtuel PAR-DESSUS la personne.
-    val maskSmall = maskBitmap
-    if (maskSmall == null) {
-      full.recycle()
-      return null
-    }
+    // Sans masque récent, TOUT est fond : la personne est floue comme sa pièce,
+    // ou absente du fond choisi, le temps qu'une détection aboutisse.
+    val maskSmall = maskBitmap.takeIf { isMaskFresh() }
 
     // 3. Le fond : flou de l'image elle-même, ou l'image choisie.
     val backgroundStart = SystemClock.elapsedRealtimeNanos()
@@ -187,7 +193,7 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
       // La personne, elle, n'a jamais eu ce problème : elle vient de la même
       // image paysage et subit la même rotation.
       is BackgroundEffect.Image -> orientToFrame(current.bitmap, width, height, rotation)
-      BackgroundEffect.None -> return null
+      BackgroundEffect.None -> error("aucun effet à composer")
     }
     bgNanos += SystemClock.elapsedRealtimeNanos() - backgroundStart
 
@@ -200,12 +206,15 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
     val destination = Rect(0, 0, width, height)
     canvas.drawBitmap(background, null, destination, null)
 
-    val cutout = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-    val cutoutCanvas = Canvas(cutout)
-    cutoutCanvas.drawBitmap(full, 0f, 0f, null)
-    val maskPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
-    cutoutCanvas.drawBitmap(maskSmall, null, destination, maskPaint)
-    canvas.drawBitmap(cutout, 0f, 0f, null)
+    if (maskSmall != null) {
+      val cutout = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+      val cutoutCanvas = Canvas(cutout)
+      cutoutCanvas.drawBitmap(full, 0f, 0f, null)
+      val maskPaint = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN) }
+      cutoutCanvas.drawBitmap(maskSmall, null, destination, maskPaint)
+      canvas.drawBitmap(cutout, 0f, 0f, null)
+      cutout.recycle()
+    }
     compNanos += SystemClock.elapsedRealtimeNanos() - compositionStart
 
     val outputStart = SystemClock.elapsedRealtimeNanos()
@@ -215,8 +224,7 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
     // `maskSmall` n'est PAS relâché ici : il est conservé pour l'image suivante,
     // et `buildMask` relâchera le précédent au moment de le remplacer. Le
     // recycler ici rendrait une image sur deux à partir d'un bitmap mort.
-    full.recycle()
-    cutout.recycle()
+    if (full !== late?.input) full.recycle()
     result.recycle()
     // `orientToFrame` et `cheapBlur` rendent tous deux une COPIE : on relâche
     // toujours, et jamais le bitmap d'origine gardé en cache.
@@ -238,7 +246,13 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
    */
   private fun buildMask(input: Bitmap, rotation: Int) {
     val segmentationStart = SystemClock.elapsedRealtimeNanos()
-    val mask = Tasks.await(
+    // Une détection en retard est attendue de nouveau, jamais doublée : MLKit les
+    // traite une par une, et en ajouter une par image remplirait la mémoire d'un
+    // téléphone lent sans jamais rendre de masque à temps.
+    val detection = late ?: Detection(
+      input,
+      rotation,
+      segmentationStart,
       // **La ROTATION est transmise, et ce n'est pas un détail de confort.**
       // Le tampon du capteur est en 640x480 PAYSAGE ; sur un téléphone tenu en
       // portrait, la personne y est couchée. Le segmenteur *selfie* est
@@ -250,10 +264,19 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
       // fond est contre-pivoté pour cette raison exacte. Les deux endroits se
       // contredisaient, et seul celui-ci était faux.
       segmenter.process(InputImage.fromBitmap(input, rotation)),
-      SEGMENTATION_TIMEOUT_MS,
-      TimeUnit.MILLISECONDS,
     )
+    late = detection
+    try {
+      Tasks.await(detection.task, SEGMENTATION_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+    } catch (error: Exception) {
+      Log.w(TAG, "détection en retard ou échouée : $error")
+    }
     segNanos += SystemClock.elapsedRealtimeNanos() - segmentationStart
+    if (!detection.task.isComplete) return
+    late = null
+    if (detection.input !== input) detection.input.recycle()
+    if (!detection.task.isSuccessful) return
+    val mask = detection.task.result
 
     val maskStart = SystemClock.elapsedRealtimeNanos()
     val confidences = mask.buffer
@@ -327,17 +350,22 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
     // lui annoncer. La composition, elle, travaille dans le tampon couché : il
     // faut donc le recoucher. Sans ce retour, le masque serait appliqué à 90°
     // du sujet — un défaut bien plus visible que celui qu'on corrige.
-    val next = if (rotation % 360 == 0) {
+    val next = if (detection.rotation % 360 == 0) {
       upright
     } else {
-      val matrix = Matrix().apply { postRotate(-rotation.toFloat()) }
+      val matrix = Matrix().apply { postRotate(-detection.rotation.toFloat()) }
       Bitmap.createBitmap(upright, 0, 0, upright.width, upright.height, matrix, true)
     }
     if (next !== upright) upright.recycle()
     maskBitmap?.recycle()
     maskBitmap = next
+    maskAt = detection.startedAt
     maskNanos += SystemClock.elapsedRealtimeNanos() - maskStart
   }
+
+  /** Un masque trop vieux découperait la pièce là où la personne n'est plus. */
+  private fun isMaskFresh(): Boolean =
+    maskBitmap != null && SystemClock.elapsedRealtimeNanos() - maskAt < MASK_MAX_AGE_NANOS
 
   /**
    * Redresse et cadre un fond pour la composition.
@@ -486,6 +514,7 @@ class EffectFrameProcessor : SegmentingCapturer.FrameProcessor {
     // pas une course qu'on introduit sans mesure préalable.
     const val SEGMENT_EVERY = 2L
     const val SEGMENTATION_TIMEOUT_MS = 200L
+    const val MASK_MAX_AGE_NANOS = 1_000_000_000L
     // Quatre passes de moitié : un seizième de la définition, atteint par
     // moyennes successives plutôt que d'un seul saut.
     const val BLUR_PASSES = 4

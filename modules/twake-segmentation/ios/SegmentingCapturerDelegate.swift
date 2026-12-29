@@ -27,9 +27,8 @@ final class SegmentingCapturerDelegate: NSObject, RTCVideoCapturerDelegate {
   }
 
   func capturer(_ capturer: RTCVideoCapturer, didCapture frame: RTCVideoFrame) {
-    // L'image traitée est transmise à la source d'origine. Si le traitement
-    // échoue, `process` rend l'image reçue telle quelle : l'interlocuteur voit
-    // une image sans effet plutôt qu'un gel.
-    target.capturer(capturer, didCapture: processor.process(frame))
+    // L'image traitée est transmise à la source d'origine.
+    guard let processed = processor.process(frame) else { return }
+    target.capturer(capturer, didCapture: processed)
   }
 }
