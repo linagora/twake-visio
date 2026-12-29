@@ -29,7 +29,11 @@ function makeScreen(name: string): () => React.ReactElement {
 // `replace` garde quand elle est déjà là.
 const ROUTES = {
   _layout: () => <Stack />,
-  '(tabs)/_layout': () => <Tabs />,
+  '(tabs)/_layout': () => (
+    <Tabs>
+      <Tabs.Screen name="home" />
+    </Tabs>
+  ),
   '(tabs)/home': makeScreen('home'),
   callback: makeScreen('callback'),
   server: makeScreen('server'),

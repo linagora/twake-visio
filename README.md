@@ -69,7 +69,7 @@ dépôt ».
 **Prérequis** : Node 22, et une **compilation de développement**, car Expo Go ne
 fonctionne pas et LiveKit exige du code natif. Pour Android, un **JDK 21** ; le
 24 casse la configuration CMake d'AGP et le 17 ne couvre pas Expo 57. Pour iOS,
-**Xcode 26.4 minimum** ; sous 26.3 une source d'Expo SDK 57 ne compile pas.
+**Xcode 26.4 minimum**, exigé par Expo SDK 58.
 
 ```bash
 npm ci
@@ -196,4 +196,4 @@ sous licence MIT ; ce client mobile est un travail distinct, sous AGPL.
   amont
 - [`linto-ai/meet`](https://github.com/linto-ai/meet), son fork LinTO
 - [LiveKit](https://livekit.io), le transport temps réel
-- [Expo](https://expo.dev), SDK 57 et React Native 0.86
+- [Expo](https://expo.dev), SDK 58 et React Native 0.88

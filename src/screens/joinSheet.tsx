@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
 
 import { DEFAULT_SERVER_URL } from 'src/constants';
 import { listKnownHosts } from 'src/instance/knownInstances';
@@ -128,7 +128,7 @@ export function JoinSheet({
   const [hostEditing, setHostEditing] = useState(false);
   const [hostDraft, setHostDraft] = useState('');
   const [hostInvalid, setHostInvalid] = useState(false);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   // La case où le prochain caractère atterrira. `code.length` la donne
   // exactement : 0 sur un champ vide, et sinon la position qui SUIT le dernier

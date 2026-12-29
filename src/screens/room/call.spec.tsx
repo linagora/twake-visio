@@ -924,7 +924,9 @@ describe('CallScreen, partage du lien', () => {
     // Le lien doit venir de l'instance de la personne connectée. Une constante
     // enverrait tout le monde sur meet.linagora.com, y compris quelqu'un dont
     // la réunion vit ailleurs.
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
 
     await renderCall();
     await waitFor(() => expect(screen.getByTestId('more-btn')).toBeTruthy());
@@ -4036,7 +4038,9 @@ describe('la sortie de séance', () => {
 
 describe('le partage du lien', () => {
   it("porte le serveur de l'INVITÉ, pas une constante", async () => {
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'dismissedAction' });
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'dismissedAction', activityType: undefined });
     jest.spyOn(visitor, 'getVisitor').mockReturnValue(GUEST);
     await renderCall();
     await waitFor(() => expect(screen.getByTestId('call-header-share')).toBeTruthy());
