@@ -41,8 +41,10 @@ Elles montrent la vraie application avec un compte, des réunions et des visages
 inventés : jamais une vraie personne ni un vrai agenda. Elles existent en français
 et en anglais ; les autres langues reprennent celles de la langue par défaut.
 
-- App Store : 1206x2622, la taille qu'Apple exige, sans couche de transparence,
-  qu'il refuse.
+- App Store : 1206x2622 pour l'iPhone, 2048x2732 pour l'iPad (`ipad_*.png`). Ce
+  sont les tailles qu'Apple exige, sans couche de transparence, qu'il refuse. Sur
+  l'iPad, choisir « Apps en plein écran » dans « Multitâche et gestes » : sinon
+  le nom de l'application et la poignée de fenêtre se voient sur l'image.
 - Google Play : 1080x2220, sans les barres du système.
 
 ## Envoyer
