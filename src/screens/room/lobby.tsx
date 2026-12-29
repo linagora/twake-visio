@@ -13,6 +13,7 @@ import { stashRoomAccess } from 'src/call/pendingAccess';
 import type { ApiError, ApiResult } from 'src/api/types';
 import { endGuestSession } from 'src/auth/guest';
 import { getVisitor, visitorName, visitorServerUrl, type Visitor } from 'src/auth/visitor';
+import { useCurrentMeeting } from 'src/navigation/currentMeeting';
 import { shareMeetingLink } from 'src/rooms/shareLink';
 import { tokens } from 'src/ui/tokens';
 
@@ -276,12 +277,8 @@ export function LobbyScreen(): React.ReactElement {
 
   // Même choix de destination que `handleLeave` dans `call.tsx`, et la même
   // fermeture de session AVANT de naviguer : sans elle, MMKV garde le serveur
-  // de la réunion qu'on abandonne ici, `getVisitor()` la rendrait comme une
-  // session toujours valide, et un lien profond ouvert ensuite interrogerait
-  // le NOUVEAU salon sur l'ANCIEN serveur — `app/_layout.tsx` ne rappelle pas
-  // `startGuestSession()` pour un lien déjà ouvert en invité, c'est le seul
-  // chemin qui contourne `welcome.tsx`. Une mauvaise instance, un mauvais
-  // salon, et un échec indiscernable d'un lien cassé.
+  // de la réunion qu'on abandonne ici, et `getVisitor()` la rendrait comme une
+  // session toujours valide.
   //
   // Contrairement à `call.tsx`, il n'y a ici aucune séance LiveKit à fermer
   // avant de naviguer — la salle d'attente n'en a jamais ouvert.
@@ -290,6 +287,14 @@ export function LobbyScreen(): React.ReactElement {
     if (current?.kind === 'guest') endGuestSession();
     router.replace(current?.kind === 'guest' ? '/welcome' : '/home');
   };
+
+  // Rien à demander ici, contrairement à la séance : on n'est pas encore entré.
+  useCurrentMeeting(slug, (open, isSame) => {
+    const isOver = state.kind === 'denied' || state.kind === 'failed';
+    if (isSame && !isOver) return;
+    handleLeave();
+    open();
+  });
 
   /**
    * Le lien de la réunion, depuis la salle d'attente.

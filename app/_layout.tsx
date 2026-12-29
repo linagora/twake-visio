@@ -6,20 +6,20 @@ import {
   useFonts,
 } from '@expo-google-fonts/manrope';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { useSessionGuard } from 'src/auth/sessionGuard';
 import { initI18n } from 'src/i18n';
+import { openEntry } from 'src/navigation/openMeeting';
 import { useReminders } from 'src/notifications/useReminders';
 import { makeTheme } from 'src/ui/theme';
 
 // expo-router requires a default export for every file under app/.
 export default function RootLayout(): React.ReactElement | null {
-  const router = useRouter();
   const [i18nReady, setI18nReady] = useState(false);
   // Monté ICI parce que c'est la seule surface qui survit à toute navigation :
   // une session perdue doit ramener à la connexion depuis n'importe quel écran,
@@ -49,10 +49,7 @@ export default function RootLayout(): React.ReactElement | null {
   // arriver quel que soit l'écran affiché. `ready`, et non les seules
   // traductions : tant que la coque ne rend rien, il n'y a pas de pile où
   // naviguer. Voir le commentaire de `useReminders`, qui porte les mesures.
-  useReminders(
-    useCallback((route: string) => router.push(route as never), [router]),
-    ready,
-  );
+  useReminders(openEntry, ready);
 
   if (!ready) return null;
 

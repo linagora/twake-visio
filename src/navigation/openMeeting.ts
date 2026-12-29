@@ -1,9 +1,11 @@
+import { router } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
 
 import { getActiveAccount } from 'src/auth/accounts';
 import { startGuestSession } from 'src/auth/guest';
 import { APP_SCHEME, DEFAULT_SERVER_URL } from 'src/constants';
 import { listKnownHosts } from 'src/instance/knownInstances';
+import { deferToCurrentMeeting } from 'src/navigation/currentMeeting';
 import { parseMeetingLink } from 'src/navigation/deepLinks';
 
 export type DeepLinkTarget =
@@ -91,7 +93,23 @@ export function redirectSystemPath({ path, initial }: IncomingLink): string | nu
     void openBrowserAsync(target.browserUrl);
     return initial ? '/' : null;
   }
+
+  const { route, guestServerUrl } = target;
   // Avant la navigation : `prejoin.tsx` interroge le serveur dès son montage.
-  if (target.guestServerUrl !== null) startGuestSession(target.guestServerUrl);
-  return target.route;
+  const enter = (): void => {
+    if (guestServerUrl !== null) startGuestSession(guestServerUrl);
+  };
+  const isDeferred = deferToCurrentMeeting(route, () => {
+    enter();
+    router.push(route);
+  });
+  if (isDeferred) return null;
+  enter();
+  return route;
+}
+
+/** Ouvre l'entrée d'une réunion depuis l'application, sauf à être déjà dans une. */
+export function openEntry(route: string): void {
+  const open = (): void => router.push(route);
+  if (!deferToCurrentMeeting(route, open)) open();
 }
