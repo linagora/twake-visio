@@ -7,20 +7,15 @@ on:
   workflow_dispatch:
     inputs:
       google_play:
-        description: 'Envoyer la fiche Google Play'
+        description: 'Envoyer la fiche Google Play (Google le refuse : voir le README)'
         required: false
         type: boolean
-        default: true
+        default: false
       app_store:
         description: 'Envoyer la fiche App Store'
         required: false
         type: boolean
         default: true
-      validate_only:
-        description: 'Google Play : faire vérifier la fiche sans l’enregistrer'
-        required: false
-        type: boolean
-        default: false
 
 concurrency:
   group: ${{ github.workflow }}
@@ -49,7 +44,6 @@ jobs:
       - name: Fiche Google Play
         env:
           SUPPLY_JSON_KEY_PATH: ${{ runner.temp }}/gcp-sa.json
-          SUPPLY_VALIDATE_ONLY: ${{ inputs.validate_only }}
         run: bundle exec fastlane android publish_listing
 
   # Sur Linux, et non sur macOS : sans binaire, tout passe par l'API d'App Store

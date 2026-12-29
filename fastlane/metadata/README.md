@@ -49,12 +49,21 @@ et en anglais ; les autres langues reprennent celles de la langue par défaut.
 
 ## Envoyer
 
-Une version ne touche jamais aux fiches. Pour les envoyer, lancer le workflow
-« Fiches des magasins » : il ne construit rien et ne soumet rien à la validation.
-`validate_only` fait vérifier la fiche par Google Play sans l'enregistrer.
+Une version ne touche jamais aux fiches.
 
-L'envoi s'arrête si un texte est vide, contient `TODO` ou dépasse la limite du
-magasin.
+**App Store** : lancer le workflow « Fiches des magasins ». Il ne construit rien
+et ne soumet rien à la validation. Il s'arrête si un texte est vide, contient
+`TODO` ou dépasse la limite du magasin.
+
+**Google Play** : à la main, dans la console. L'API de Google soumet à la
+validation tout ce qu'elle reçoit, avec ce qui attend déjà dans la console. Le
+workflow l'interdit, et Google refuse alors l'envoi.
+
+1. Textes : « Importez des traductions avec l'IA » lit les sept langues dans un
+   seul fichier. Comparer ensuite le résultat aux fichiers d'ici.
+2. Images : une par une. La console les range dans l'ordre où elles finissent
+   d'arriver, pas dans celui des noms.
+3. « Enregistrer comme brouillon ».
 
 ## Ce qui reste dans les consoles
 
