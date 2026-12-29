@@ -36,6 +36,7 @@ function tile(key: string, overrides: Partial<Tile> = {}): Tile {
     track: fakeCamera(`ts-${key}`),
     isLocal: false,
     isSpeaking: false,
+    isMicMuted: false,
     mirror: false,
     ...overrides,
   };
@@ -992,6 +993,32 @@ describe('badge de nom', () => {
     expect(screen.getByTestId('tile-name-ada:camera-text')).toHaveTextContent(
       'call.unnamedParticipant',
     );
+  });
+
+  it('marque un micro coupé, à l’œil et au lecteur d’écran, et rien sinon', async () => {
+    await renderStage(
+      gridLayout([
+        tile('ada:camera', { name: 'Ada', isMicMuted: true }),
+        tile('bob:camera', { name: 'Bob' }),
+      ]),
+    );
+
+    expect(screen.getByTestId('tile-muted-ada:camera')).toHaveStyle({
+      color: tokens.color.textDark,
+    });
+    expect(screen.getByTestId('tile-ada:camera')).toHaveProp(
+      'accessibilityLabel',
+      'Ada, call.muted',
+    );
+    expect(screen.queryByTestId('tile-muted-bob:camera')).toBe(null);
+    expect(screen.getByTestId('tile-bob:camera')).toHaveProp('accessibilityLabel', 'Bob');
+  });
+
+  it('laisse le nom se tronquer à côté du glyphe plutôt que le pousser dehors', async () => {
+    await renderStage(layout(tile('ada:camera', { name: 'Ada', isMicMuted: true })));
+
+    expect(screen.getByTestId('tile-name-ada:camera')).toHaveStyle({ flexDirection: 'row' });
+    expect(screen.getByTestId('tile-name-ada:camera-text')).toHaveStyle({ flexShrink: 1 });
   });
 
   it('pose le badge en bas à gauche de la tuile', async () => {

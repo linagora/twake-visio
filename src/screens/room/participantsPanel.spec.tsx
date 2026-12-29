@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import React from 'react';
 import { PaperProvider } from 'react-native-paper';
 
@@ -55,6 +55,7 @@ const view = (
   isLocal,
   isSpeaking: false,
   micTrackSid,
+  isMicMuted: micTrackSid === null,
   lastSpokeAt: null,
   joinedAt: null,
   camera: null,
@@ -265,6 +266,27 @@ describe('ParticipantsPanel', () => {
     expect(screen.queryByTestId('participant-mute')).toBe(null);
     expect(screen.getByTestId('participant-remove')).toBeTruthy();
     expect(screen.getByTestId('participant-promote')).toBeTruthy();
+  });
+
+  it('n’offre pas de couper un micro déjà coupé', async () => {
+    // Le geste ne changerait rien, et sa disparition est ce qui confirme que le
+    // précédent a porté.
+    await render(
+      withPaper(
+        <ParticipantsPanel
+          {...OWN_ACTIONS}
+          participants={[view('PA_1', 'Ada', false, 'TR_1', { isMicMuted: true })]}
+          canModerate
+          onMute={jest.fn()}
+          onRemove={jest.fn()}
+          onRole={jest.fn()}
+        />,
+      ),
+    );
+    await openActions();
+
+    expect(screen.queryByTestId('participant-mute')).toBe(null);
+    expect(screen.getByTestId('participant-remove')).toBeTruthy();
   });
 
   it("ne propose pas de rôle à qui n'a pas de compte", async () => {
@@ -712,20 +734,19 @@ describe('ParticipantsPanel', () => {
     });
   });
 
-  // Les deux côtés de la seule conditionnelle ajoutée à ce fichier, dans UNE
-  // fixture : Ada ne publie aucun micro, Bob en publie un. Avec une liste
-  // homogène, une ligne d'état inconditionnelle — ou jamais rendue — passerait.
-  //
-  // Ce que ce test ne peut pas garder, et que le code dit : il n'y a PAS de
-  // contrepartie verte. `micTrackSid` est indépendant de `isMuted`
-  // (`src/call/participants.ts`), donc « micro actif » n'est pas démontrable
-  // ici et n'est pas affiché.
-  it('ne dit « micro coupé » que pour qui ne publie aucun micro', async () => {
+  // Les trois états dans UNE fixture : Ada ne publie aucun micro, Bob parle,
+  // Chloé a coupé le sien. Le cas de Chloé est le plus courant, et celui que
+  // cette ligne a longtemps tu : elle ne regardait que la publication.
+  it('dit « micro coupé » pour qui ne s’entend pas, et pour lui seul', async () => {
     await render(
       withPaper(
         <ParticipantsPanel
           {...OWN_ACTIONS}
-          participants={[view('PA_1', 'Ada', false, null), view('PA_2', 'Bob')]}
+          participants={[
+            view('PA_1', 'Ada', false, null),
+            view('PA_2', 'Bob'),
+            view('PA_3', 'Chloé', false, 'TR_3', { isMicMuted: true }),
+          ]}
           canModerate={false}
           onMute={jest.fn()}
           onRemove={jest.fn()}
@@ -734,9 +755,10 @@ describe('ParticipantsPanel', () => {
       ),
     );
 
-    const states = screen.getAllByTestId('participant-mic-off');
-    expect(states).toHaveLength(1);
-    expect(states[0]).toHaveTextContent('call.muted');
+    const rows = screen.getAllByTestId('participant-row');
+    const states = rows.map((row) => within(row).queryByTestId('participant-mic-off') !== null);
+    expect(states).toEqual([true, false, true]);
+    expect(within(nth(rows, 2)).getByTestId('participant-mic-off')).toHaveTextContent('call.muted');
   });
 
   it('porte une couleur explicite sur la ligne « micro coupé »', async () => {

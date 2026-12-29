@@ -58,6 +58,7 @@ function person(identity: string, overrides: Partial<ParticipantView> = {}): Par
     isLocal: false,
     isSpeaking: false,
     micTrackSid: null,
+    isMicMuted: false,
     lastSpokeAt: null,
     joinedAt: null,
     camera: null,
@@ -75,6 +76,20 @@ function view(local: ParticipantView, remotes: readonly ParticipantView[]): Room
 }
 
 const ME = person('me', { isLocal: true, joinedAt: 0 });
+
+describe('selectLayout — le micro coupé', () => {
+  it('le porte sur le visage de la personne, jamais sur son écran partagé', () => {
+    const ada = person('ada', { isMicMuted: true, screen: fakeCamera('ecran'), screenSince: 1 });
+
+    const layout = asFocus(selectLayout(view(ME, [ada]), 'user', PORTRAIT, null));
+
+    expect([layout.focus.key, layout.focus.isMicMuted]).toEqual(['ada:screen', false]);
+    expect(layout.filmstrip.map((tile) => [tile.key, tile.isMicMuted])).toEqual([
+      ['me:camera', false],
+      ['ada:camera', true],
+    ]);
+  });
+});
 
 // L'ancien `pickStage` a disparu ; sa RÈGLE, non. Elle décide désormais qui
 // obtient une cellule quand il y a plus de monde que de cellules — et à UNE

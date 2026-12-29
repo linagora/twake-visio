@@ -34,11 +34,12 @@ export type ParticipantView = {
   readonly joinedAt: number | null;
   // Le trackSid du micro, `null` si la personne n'en publie aucun. Exigé par
   // `MuteParticipantSerializer` du serveur meet EN PLUS de l'identité — ce que
-  // le client n'envoyait pas. Distinct de `isMuted` à dessein : une piste
-  // coupée par son émetteur garde sa publication et son sid, et un modérateur
-  // peut vouloir la couper côté serveur quoi qu'il en soit ; c'est l'ABSENCE
-  // de publication qui rend l'action sans objet.
+  // le client n'envoyait pas. Ne dit RIEN du silence : une piste coupée garde
+  // sa publication et son sid. C'est `isMicMuted` qui répond à cela.
   readonly micTrackSid: string | null;
+  // Personne ne l'entend : micro jamais publié, ou coupé, par elle ou par un
+  // modérateur.
+  readonly isMicMuted: boolean;
   // Le rôle dans le salon, `null` si le serveur n'en annonce aucun de connu.
   readonly role: RoomRole | null;
   // Entrée avec un compte. Le serveur refuse de donner un rôle à qui n'en a pas.
@@ -88,6 +89,9 @@ export type Tile = {
   readonly track: VideoTrackRef | null;
   readonly isLocal: boolean;
   readonly isSpeaking: boolean;
+  // Jamais vrai sur un écran partagé : c'est la personne qu'on n'entend pas, et
+  // son visage a sa propre tuile.
+  readonly isMicMuted: boolean;
   readonly mirror: boolean;
 };
 
@@ -230,6 +234,7 @@ function toTile(participant: ParticipantView, source: TileSource, facing: Facing
     track: source === 'screen' ? participant.screen : participant.camera,
     isLocal: participant.isLocal,
     isSpeaking: participant.isSpeaking,
+    isMicMuted: source === 'camera' && participant.isMicMuted,
     // Le miroir ne concerne que sa propre image, et seulement en caméra
     // frontale : c'est le reflet auquel on s'attend en se regardant. Retourner
     // un distant, ou la caméra arrière, rendrait tout texte filmé illisible.

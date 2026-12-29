@@ -170,21 +170,8 @@ function ParticipantRow({
             <InitialsAvatar testID="participant-avatar" name={name} size="md" />
           </View>
         )}
-        // LE SEUL ÉTAT DE MICRO QUE CE PANNEAU PEUT AFFIRMER. Le mockup en
-        // demande deux — vert « micro actif », rouge « micro coupé » — et le
-        // second seulement est démontrable ici : `micTrackSid` est
-        // explicitement INDÉPENDANT de `isMuted` (`src/call/participants.ts`,
-        // le commentaire de la fonction du même nom), et `ParticipantView` ne
-        // porte aucun autre signal. Une piste publiée puis coupée par son
-        // émetteur garde son sid : afficher « actif » sur cette seule base
-        // serait un mensonge d'interface, du genre qu'on ne rattrape pas parce
-        // que personne ne le soupçonne.
-        //
-        // Le signal est donc à SENS UNIQUE : présent, la personne est
-        // certainement silencieuse ; absent, on ne sait pas. C'est une garantie
-        // plus faible que celle du mockup, et c'est la seule qui soit vraie.
-        // Le vert reviendra le jour où `ParticipantView` portera `isMuted` —
-        // ce qui touche `src/call/`, donc un autre lot que ce restylage.
+        // Seul le silence se dit. Un « micro actif » sur chaque autre ligne
+        // n'apprendrait rien, et c'est l'absence de mention qui le signifie.
         //
         // Une personne masquée ne s'entend plus : l'état de son micro ne dirait
         // rien d'utile, et cette ligne est le seul endroit qui rappelle qu'on
@@ -200,7 +187,7 @@ function ParticipantRow({
                   {t('participants.hidden')}
                 </Text>
               )
-            : micTrackSid === null
+            : participant.isMicMuted
               ? () => (
                   <Text testID="participant-mic-off" style={styles.micOff}>
                     {t('call.muted')}
@@ -246,12 +233,12 @@ function ParticipantRow({
               par-dessus le panneau masque le résultat de l'action qu'on vient
               de déclencher. C'est le trou que le lot des panneaux a livré trois
               fois. */}
-          {/* Sans micro publié, il n'y a rien à couper : le serveur veut un
-              `track_sid`, et il n'en existe aucun. On masque plutôt que de
-              griser — la convention de cet écran, et la seule qui tienne ici
-              puisqu'un `SheetRow` désactivé retomberait de toute façon sur le
-              quasi-noir de Paper. */}
-          {canAct && micTrackSid !== null ? (
+          {/* Un micro jamais publié n'a pas de `track_sid` à envoyer, un micro
+              déjà coupé n'a plus rien à couper. On masque plutôt que de griser
+              — la convention de cet écran, et la seule qui tienne ici puisqu'un
+              `SheetRow` désactivé retomberait de toute façon sur le quasi-noir
+              de Paper. */}
+          {canAct && micTrackSid !== null && !participant.isMicMuted ? (
             <SheetRow
               testID="participant-mute"
               title={t('participants.mute')}
