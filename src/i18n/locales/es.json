@@ -16,6 +16,7 @@
   "room.accessPublic": "Cualquier persona con el enlace puede entrar sin aprobación",
   "room.accessTrusted": "Solo las personas autenticadas entran directamente",
   "room.accessRestricted": "Solo las personas invitadas explícitamente pueden entrar",
+  "room.accessOthersWait": "Los demás esperan a que los admita un organizador presente en la reunión",
   "room.coOwners": "Coorganizadores",
   "room.coOwnerSearch": "Buscar por correo electrónico",
   "room.createFailed": "No se pudo crear la reunión",

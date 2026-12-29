@@ -16,6 +16,7 @@
   "room.accessPublic": "Bất kỳ ai có liên kết đều có thể vào mà không cần phê duyệt",
   "room.accessTrusted": "Chỉ những người đã xác thực mới có thể vào trực tiếp",
   "room.accessRestricted": "Chỉ những người được mời rõ ràng mới có thể vào",
+  "room.accessOthersWait": "Những người khác phải chờ người tổ chức có mặt trong cuộc họp cho vào",
   "room.coOwners": "Đồng tổ chức",
   "room.coOwnerSearch": "Tìm kiếm theo email",
   "room.createFailed": "Không thể tạo cuộc họp",
