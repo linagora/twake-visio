@@ -37,10 +37,7 @@ export async function anonFetch<T>(
   //
   // Sur une requête anonyme il n'a qu'un sens possible — « cette ressource
   // exige un compte » — et c'est ce que l'écran doit pouvoir dire. Ailleurs, il
-  // ne le dirait pas : `authedFetch` traite son 401 lui-même, et `livekitFetch`
-  // porte un jeton de salle qu'aucune connexion ne remplacerait. Traduit dans
-  // `mapStatus`, un 401 reçu par ce dernier ferait proposer « se connecter » au
-  // milieu d'une séance.
+  // ne le dirait pas : `authedFetch` traite son 401 lui-même.
   if (response.status === 401) return { ok: false, error: { kind: 'unauthorized' } };
 
   return await readResponse<T>(response);

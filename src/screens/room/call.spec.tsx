@@ -1197,16 +1197,8 @@ describe('CallScreen, panneau des participants', () => {
 
     await fireEvent.press(screen.getByTestId('participant-mute'));
 
-    // Le jeton LiveKit et le trackSid du micro visé, jamais le compte : la
-    // route `mute-participant` refuse le porteur OIDC (mesuré, 403) et exige
-    // `track_sid` (mesuré, sérialiseur du serveur).
-    expect(muteSpy).toHaveBeenCalledWith(
-      ACCOUNT.instance.serverUrl,
-      'lk',
-      'r-1',
-      'bob-identity',
-      'TR_bob-identity',
-    );
+    // Le compte, et le trackSid du micro visé : le serveur exige `track_sid`.
+    expect(muteSpy).toHaveBeenCalledWith(ACCOUNT, 'r-1', 'bob-identity', 'TR_bob-identity');
   });
 
   it('expulse et promeut par la même identité LiveKit, pas par la première', async () => {

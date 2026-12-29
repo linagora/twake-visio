@@ -1,7 +1,7 @@
 import type { ApiError, ApiResult } from 'src/api/types';
 import type { Account } from 'src/auth/accounts';
 import { forceRefresh, getAccessToken, type RefreshOutcome } from 'src/auth/session';
-import { LIVEKIT_AUTH_SCHEME, REQUEST_TIMEOUT_MS } from 'src/constants';
+import { REQUEST_TIMEOUT_MS } from 'src/constants';
 
 type RefreshRefusal = Extract<RefreshOutcome, { ok: false }>['reason'];
 
@@ -70,7 +70,7 @@ function mapStatus(status: number): ApiResult<never> {
   return { ok: false, error: { kind: 'server', status } };
 }
 
-// La lecture de la réponse, partagée par les TROIS appelants : même mappage de
+// La lecture de la réponse, partagée par les DEUX appelants : même mappage de
 // statut, même lecture du corps d'un 400 et d'un 404.
 //
 // Exportée pour `src/api/anon.ts`, qui n'a ni porteur ni rafraîchissement mais
@@ -89,48 +89,6 @@ export async function readResponse<T>(response: Response): Promise<ApiResult<T>>
   } catch {
     return { ok: false, error: { kind: 'server', status: response.status } };
   }
-}
-
-// Le jeton de salle (celui de LiveKit), jamais celui du compte, et aucun
-// rafraîchissement : ce jeton est émis pour UNE séance et vit exactement le temps
-// de celle-ci. S'il expire, la séance est déjà finie et l'écran n'est plus monté.
-//
-// Il se présente en `Authorization: X-LiveKit-Token <jeton>`, jamais en `Bearer`.
-// Lu dans le fork LinTO de Meet : `LiveKitTokenAuthentication`
-// (`core/authentication/livekit.py`) ne reconnaît que ce schéma et passe la
-// main sur tout autre. `toggle-hand` n'a qu'elle comme authentification, et
-// `mute-participant` l'essaie en premier. `src/api/hand.ts` pose le même
-// en-tête. Aucun repli vers `Bearer`, même contre un serveur plus ancien.
-//
-// Un seul appelant aujourd'hui, `muteParticipant`, dont le commentaire porte
-// la mesure qui a mené à ce chemin. `toggleHand` envoie sa propre requête.
-//
-// Pas de 401 rejoué ici pour la même raison : il n'y a rien à rafraîchir, et un
-// rejeu à l'identique ne ferait que doubler la requête.
-export async function livekitFetch<T>(
-  serverUrl: string,
-  livekitToken: string,
-  roomId: string,
-  action: string,
-  body: unknown,
-): Promise<ApiResult<T>> {
-  let response: Response;
-  try {
-    response = await fetch(`${serverUrl}/api/v1.0/rooms/${encodeURIComponent(roomId)}/${action}/`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        accept: 'application/json',
-        authorization: `${LIVEKIT_AUTH_SCHEME} ${livekitToken}`,
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  } catch {
-    return { ok: false, error: { kind: 'network' } };
-  }
-
-  return await readResponse<T>(response);
 }
 
 export async function authedFetch<T>(
