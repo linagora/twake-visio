@@ -61,10 +61,10 @@ async function restartMicrophone(room: Room): Promise<void> {
  * Recapture les pistes locales après une interruption, SANS CONDITION : voir le
  * bloc ci-dessus.
  *
- * La caméra se republie, avec son effet. `restartTrack()` de LiveKit rouvre la
- * caméra ordinaire : le flou disparaissait alors chez les autres, sans que rien
- * ne le dise. Et `setCameraEnabled(true)` n'y peut rien tant qu'une publication
- * existe, il se contente d'un `unmute()`.
+ * La caméra garde sa publication et reçoit une image neuve, avec son effet.
+ * `restartTrack()` de LiveKit rouvre la caméra ordinaire : le flou disparaissait
+ * alors chez les autres, sans que rien ne le dise. Et `setCameraEnabled(true)`
+ * n'y peut rien tant qu'une publication existe, il se contente d'un `unmute()`.
  *
  * Chacune pour soi : une caméra qui ne revient pas ne doit pas laisser le micro
  * muet pour le reste de la séance. `onCameraLost` le dit à l'écran, qui
