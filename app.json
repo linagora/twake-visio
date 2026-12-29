@@ -101,6 +101,7 @@
     "ios": {
       "bundleIdentifier": "com.linagora.twakevisio",
       "supportsTablet": true,
+      "associatedDomains": ["applinks:meet.linagora.com", "applinks:visio.twake.app"],
       "config": {
         "usesNonExemptEncryption": false
       },
