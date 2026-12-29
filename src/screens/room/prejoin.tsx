@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { openBrowserAsync } from 'expo-web-browser';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RTCView } from '@livekit/react-native-webrtc';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -111,8 +111,19 @@ const styles = StyleSheet.create({
     marginHorizontal: 18,
     overflow: 'hidden',
   },
-  previewIdle: { alignItems: 'center', flex: 1, gap: 12, justifyContent: 'center' },
-  previewLabel: { color: tokens.color.muted, fontFamily: tokens.font.semiBold, fontSize: 13 },
+  previewIdle: {
+    alignItems: 'center',
+    flex: 1,
+    gap: 12,
+    justifyContent: 'center',
+    paddingHorizontal: tokens.spacing.lg,
+  },
+  previewLabel: {
+    color: tokens.color.muted,
+    fontFamily: tokens.font.semiBold,
+    fontSize: 13,
+    textAlign: 'center',
+  },
   root: { backgroundColor: tokens.color.backgroundDark, flex: 1 },
   // `flexShrink` : sans lui, un intitulé long sort de l'écran au lieu de se
   // tronquer. Même raison que le titre de `callHeader.tsx`.
@@ -223,9 +234,26 @@ export function PrejoinScreen(): React.ReactElement {
   // `react-hooks/rules-of-hooks` l'exige, et c'est le drapeau `enabled` qui
   // décide lequel acquiert réellement une caméra.
   const effectsOn = areEffectsSupported();
-  const plainPreviewUrl = useCameraPreview(!cameraOff && !effectsOn);
-  const effectPreviewUrl = useEffectCameraPreview(!cameraOff && effectsOn);
+  // Une caméra qui ne s'ouvre pas se coupe : l'interrupteur dit vrai, et l'on
+  // entre sans image au lieu d'échouer en séance.
+  const [isCameraUnavailable, setIsCameraUnavailable] = useState(false);
+  const handleCameraUnavailable = useCallback((): void => {
+    setIsCameraUnavailable(true);
+    setCameraOff(true);
+  }, []);
+  const plainPreviewUrl = useCameraPreview(!cameraOff && !effectsOn, handleCameraUnavailable);
+  const effectPreviewUrl = useEffectCameraPreview(!cameraOff && effectsOn, handleCameraUnavailable);
   const previewUrl = effectsOn ? effectPreviewUrl : plainPreviewUrl;
+
+  const handleCameraSwitch = (): void => {
+    setIsCameraUnavailable(false);
+    setCameraOff((previous) => !previous);
+  };
+
+  const getCameraLabel = (): string => {
+    if (isCameraUnavailable) return t('call.cameraUnavailable');
+    return cameraOff ? t('prejoin.cameraOff') : t('prejoin.cameraPreview');
+  };
 
   // L'effet choisi AVANT d'entrer. Il est appliqué au natif dès la sélection,
   // donc l'aperçu au-dessus le montre — c'est le seul aperçu qui vaille, les
@@ -434,7 +462,7 @@ export function PrejoinScreen(): React.ReactElement {
           <View style={styles.previewIdle}>
             <InitialsAvatar name={name} size="lg" testID="prejoin-avatar" />
             <Text style={styles.previewLabel} testID="prejoin-camera-label">
-              {cameraOff ? t('prejoin.cameraOff') : t('prejoin.cameraPreview')}
+              {getCameraLabel()}
             </Text>
           </View>
         ) : (
@@ -481,7 +509,7 @@ export function PrejoinScreen(): React.ReactElement {
               accessibilityLabel={t('prejoin.cameraOff')}
               accessibilityRole="switch"
               accessibilityState={{ checked: cameraOff }}
-              onPress={() => setCameraOff((previous) => !previous)}
+              onPress={handleCameraSwitch}
               style={[styles.control, cameraOff ? styles.controlOff : null]}
               testID="camera-switch"
             >

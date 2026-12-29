@@ -50,6 +50,7 @@
   "call.cameraNumbered": "{{name}} {{index}}",
   "call.selectCamera": "Выбрать камеру",
   "call.deviceSwitchFailed": "Не удалось переключить камеру",
+  "call.cameraUnavailable": "Камера недоступна. Проверьте разрешения приложения в настройках устройства.",
   "call.output.bluetooth": "Bluetooth",
   "call.output.headset": "Проводная гарнитура",
   "call.output.speaker": "Динамик",
