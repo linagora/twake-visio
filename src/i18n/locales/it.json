@@ -219,5 +219,8 @@
   "participants.report": "Segnala",
   "report.subject": "Twake Visio: segnala un partecipante",
   "report.body": "Partecipante: {{name}}\nRiunione: {{meeting}}\nRiferimento: {{id}}\n\nChe cosa è successo:\n",
-  "report.noMailApp": "Nessuna app di posta. Scrivi a support@twake.app"
+  "report.noMailApp": "Nessuna app di posta. Scrivi a support@twake.app",
+  "coOrganizers.help": "Un co-organizzatore può rimuovere un partecipante e modificare le impostazioni della riunione, anche in tua assenza. Twake Visio non lo avvisa. Se è già nella riunione, deve uscire e rientrare.",
+  "coOrganizers.noAccount": "Nessuno trovato. La persona deve aver effettuato l'accesso a Twake Visio almeno una volta.",
+  "coOrganizers.remove": "Rimuovi"
 }

@@ -219,5 +219,8 @@
   "participants.report": "Báo cáo",
   "report.subject": "Twake Visio: báo cáo người tham gia",
   "report.body": "Người tham gia: {{name}}\nCuộc họp: {{meeting}}\nMã tham chiếu: {{id}}\n\nChuyện gì đã xảy ra:\n",
-  "report.noMailApp": "Không có ứng dụng email. Hãy viết tới support@twake.app"
+  "report.noMailApp": "Không có ứng dụng email. Hãy viết tới support@twake.app",
+  "coOrganizers.help": "Người đồng tổ chức có thể xóa người tham gia và thay đổi cài đặt cuộc họp, ngay cả khi bạn vắng mặt. Twake Visio không gửi thông báo cho họ. Nếu đang ở trong cuộc họp, họ phải rời đi rồi tham gia lại.",
+  "coOrganizers.noAccount": "Không tìm thấy ai. Người này phải từng đăng nhập Twake Visio ít nhất một lần.",
+  "coOrganizers.remove": "Gỡ"
 }

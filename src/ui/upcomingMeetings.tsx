@@ -13,6 +13,9 @@ import { tokens } from 'src/ui/tokens';
 type Props = {
   readonly events: readonly CalendarEvent[];
   readonly now: number;
+  // Ce qu'ouvre « Co-organisateurs », ou `null` quand cette réunion n'en propose
+  // pas : le bouton ne se rend alors pas.
+  readonly coOrganizersAction: (event: CalendarEvent) => (() => void) | null;
   readonly onJoin: (event: CalendarEvent) => void;
   readonly onOpenEvent: (event: CalendarEvent) => void;
 };
@@ -29,7 +32,13 @@ type Props = {
  * et testé sans rendu. `now` avance à la seconde — voir `useUpcoming` — donc
  * chaque ligne se reformule à chaque battement.
  */
-export function UpcomingMeetings({ events, now, onJoin, onOpenEvent }: Props): React.ReactElement {
+export function UpcomingMeetings({
+  events,
+  now,
+  coOrganizersAction,
+  onJoin,
+  onOpenEvent,
+}: Props): React.ReactElement {
   const { t } = useTranslation();
 
   return (
@@ -46,6 +55,7 @@ export function UpcomingMeetings({ events, now, onJoin, onOpenEvent }: Props): R
             const relative = relativeTo(event.startMs, now);
             const label = whenLabel(relative);
             const key = occurrenceKey(event);
+            const openCoOrganizers = coOrganizersAction(event);
 
             return (
               <View
@@ -69,6 +79,16 @@ export function UpcomingMeetings({ events, now, onJoin, onOpenEvent }: Props): R
                       {t(label.key, label.params)}
                     </Text>
                   </View>
+                  {openCoOrganizers === null ? null : (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={openCoOrganizers}
+                      style={styles.coOrganizers}
+                      testID={`upcoming-co-organizers-${key}`}
+                    >
+                      <Text style={styles.coOrganizersLabel}>{t('room.coOwners')}</Text>
+                    </Pressable>
+                  )}
                 </View>
 
                 <View style={styles.actions}>
@@ -229,6 +249,13 @@ const styles = StyleSheet.create({
   // Une cible tactile n'est pas un glyphe : 20 px de dessin dans 36 px de
   // surface pressable, le minimum qu'on puisse viser sans le manquer.
   calendar: { alignItems: 'center', height: 36, justifyContent: 'center', width: 36 },
+  // La même hauteur pressable que l'icône de l'agenda, sous un texte plus petit.
+  coOrganizers: { alignSelf: 'flex-start', height: 36, justifyContent: 'center' },
+  coOrganizersLabel: {
+    color: tokens.color.brandStrong,
+    fontFamily: tokens.font.semiBold,
+    fontSize: tokens.typography.rowHint.fontSize,
+  },
   empty: {
     color: tokens.color.textSecondary,
     fontFamily: tokens.font.medium,

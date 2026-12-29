@@ -36,12 +36,14 @@ function event(uid: string, startMs: number, summary = 'COCO'): CalendarEvent {
 function renderPanel(
   events: readonly CalendarEvent[],
   handlers: {
+    readonly coOrganizersAction?: (e: CalendarEvent) => (() => void) | null;
     readonly onJoin?: (e: CalendarEvent) => void;
     readonly onOpenEvent?: (e: CalendarEvent) => void;
   } = {},
 ): Promise<unknown> {
   return render(
     <UpcomingMeetings
+      coOrganizersAction={handlers.coOrganizersAction ?? (() => null)}
       events={events}
       now={NOW}
       onJoin={handlers.onJoin ?? jest.fn()}
@@ -207,5 +209,22 @@ describe('UpcomingMeetings', () => {
         color: tokens.color.textSecondary,
       });
     });
+  });
+
+  it('ne propose « Co-organisateurs » que sur les réunions qui le permettent', async () => {
+    const open = jest.fn();
+    const onJoin = jest.fn();
+    await renderPanel([event('a', NOW + HOUR), event('b', NOW + 2 * HOUR)], {
+      coOrganizersAction: (e) => (e.uid === 'b' ? open : null),
+      onJoin,
+    });
+
+    expect(screen.queryByTestId('upcoming-co-organizers-a')).toBe(null);
+    expect(screen.getByTestId('upcoming-co-organizers-b')).toHaveTextContent('room.coOwners');
+
+    await fireEvent.press(screen.getByTestId('upcoming-co-organizers-b'));
+
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(onJoin).not.toHaveBeenCalled();
   });
 });

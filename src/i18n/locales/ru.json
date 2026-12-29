@@ -219,5 +219,8 @@
   "participants.report": "Пожаловаться",
   "report.subject": "Twake Visio: жалоба на участника",
   "report.body": "Участник: {{name}}\nВстреча: {{meeting}}\nИдентификатор: {{id}}\n\nЧто произошло:\n",
-  "report.noMailApp": "Почтовое приложение не найдено. Напишите на support@twake.app"
+  "report.noMailApp": "Почтовое приложение не найдено. Напишите на support@twake.app",
+  "coOrganizers.help": "Соорганизатор может удалить участника и изменить настройки встречи, даже если вас нет. Twake Visio не уведомляет его. Если он уже на встрече, ему нужно выйти и войти снова.",
+  "coOrganizers.noAccount": "Никто не найден. Этот человек должен был хотя бы раз войти в Twake Visio.",
+  "coOrganizers.remove": "Убрать"
 }

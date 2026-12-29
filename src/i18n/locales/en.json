@@ -219,5 +219,8 @@
   "participants.report": "Report",
   "report.subject": "Twake Visio: report a participant",
   "report.body": "Participant: {{name}}\nMeeting: {{meeting}}\nReference: {{id}}\n\nWhat happened:\n",
-  "report.noMailApp": "No email app found. Write to support@twake.app"
+  "report.noMailApp": "No email app found. Write to support@twake.app",
+  "coOrganizers.help": "A co-organizer can remove a participant and change the meeting settings, even when you are away. Twake Visio does not notify them. If they are already in the meeting, they must leave and join again.",
+  "coOrganizers.noAccount": "No one found. They must have signed in to Twake Visio at least once.",
+  "coOrganizers.remove": "Remove"
 }
