@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vide : à partir d'Android 8, seul le magasin du téléphone décide. -->
+<network-security-config />

@@ -47,6 +47,7 @@
       ],
       "expo-font",
       "./plugins/withAndroidReleaseSigning",
+      "./plugins/withAndroid7Certificate",
       "./plugins/withLatestLink",
       "./plugins/withLocalNotificationsOnly",
       [
