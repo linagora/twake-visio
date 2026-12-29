@@ -23,7 +23,8 @@ export type LoginError =
   | 'cancelled'
   | 'state-mismatch'
   | 'token-exchange-failed'
-  | 'profile-unavailable';
+  | 'profile-unavailable'
+  | 'unexpected';
 
 export type LoginResult = { ok: true; value: Account } | { ok: false; error: LoginError };
 
@@ -61,7 +62,18 @@ export async function signOut(): Promise<void> {
   }
 }
 
+// Le navigateur et le trousseau du téléphone JETTENT au lieu de répondre. Sans
+// ce filet, le rejet n'atteignait aucun écran : la page du SSO se refermait et
+// « Se connecter » paraissait n'avoir rien fait.
 export async function signIn(serverUrl: string, loginHint?: string): Promise<LoginResult> {
+  try {
+    return await attemptSignIn(serverUrl, loginHint);
+  } catch {
+    return { ok: false, error: 'unexpected' };
+  }
+}
+
+async function attemptSignIn(serverUrl: string, loginHint?: string): Promise<LoginResult> {
   const instance = await fetchInstanceConfig(serverUrl);
   if (!instance.ok) return { ok: false, error: instance.error };
 
