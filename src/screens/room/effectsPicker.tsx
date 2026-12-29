@@ -70,14 +70,17 @@ function isSame(a: BackgroundEffect, b: BackgroundEffect): boolean {
  */
 export function EffectsPicker({ current, onEffectSelect, testID }: Props): React.ReactElement {
   const { t } = useTranslation();
+  const isNone = isSame(current, { kind: 'none' });
+  const isBlur = isSame(current, { kind: 'blur' });
 
   return (
     <>
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ selected: isNone }}
           onPress={() => onEffectSelect({ kind: 'none' })}
-          style={[styles.tile, isSame(current, { kind: 'none' }) ? styles.tileActive : null]}
+          style={[styles.tile, isNone ? styles.tileActive : null]}
           testID={`${testID}-none`}
         >
           <MaterialCommunityIcons color={tokens.color.textDark} name="cancel" size={22} />
@@ -88,8 +91,9 @@ export function EffectsPicker({ current, onEffectSelect, testID }: Props): React
 
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ selected: isBlur }}
           onPress={() => onEffectSelect({ kind: 'blur' })}
-          style={[styles.tile, isSame(current, { kind: 'blur' }) ? styles.tileActive : null]}
+          style={[styles.tile, isBlur ? styles.tileActive : null]}
           testID={`${testID}-blur`}
         >
           <MaterialCommunityIcons color={tokens.color.textDark} name="blur" size={22} />
@@ -102,7 +106,9 @@ export function EffectsPicker({ current, onEffectSelect, testID }: Props): React
       <View style={styles.grid}>
         {backgroundIndexes().map((index) => (
           <Pressable
+            accessibilityLabel={`${t('effects.title')} ${index + 1}`}
             accessibilityRole="button"
+            accessibilityState={{ selected: isSame(current, { index, kind: 'image' }) }}
             key={index}
             onPress={() => onEffectSelect({ index, kind: 'image' })}
             style={styles.cell}

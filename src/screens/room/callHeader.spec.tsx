@@ -117,6 +117,16 @@ describe('CallHeader', () => {
     );
   });
 
+  // Le nombre seul s'annonçait « 3, bouton ».
+  it("dit ce qu'ouvre la pastille, et pas seulement un nombre", async () => {
+    await render(header({ participantCount: 3 }));
+
+    expect(screen.getByTestId('call-header-participants')).toHaveProp(
+      'accessibilityLabel',
+      'participants.title, call.participantCount|{"count":3}',
+    );
+  });
+
   it('ouvre le panneau des participants au premier appui sur la pastille', async () => {
     // La prop est PRÉFIXÉE (`onParticipantsPress`) : `fireEvent.press` remonte
     // la fibre jusqu'au premier ancêtre HÔTE, et `Pressable` n'en est pas un.

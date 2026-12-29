@@ -250,6 +250,19 @@ describe('CallControlBar', () => {
     });
   });
 
+  // Le bouton du micro s'annonçait « Micro coupé » même allumé, et celui de la
+  // caméra « Caméra désactivée » : l'un ou l'autre était toujours faux.
+  it.each([
+    ['mic-toggle', { micOn: true }, 'call.disableMicrophone'],
+    ['mic-toggle', { micOn: false }, 'call.enableMicrophone'],
+    ['camera-toggle', { cameraOn: true }, 'call.disableCamera'],
+    ['camera-toggle', { cameraOn: false }, 'call.enableCamera'],
+  ])("dit ce que fera l'appui sur %s (%o)", async (testID, state, label) => {
+    await render(bar(state));
+
+    expect(screen.getByTestId(testID)).toHaveProp('accessibilityLabel', label);
+  });
+
   describe('la main levée', () => {
     it('transmet la bascule', async () => {
       const onToggleHand = jest.fn();
