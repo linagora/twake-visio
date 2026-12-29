@@ -20,9 +20,9 @@ function releaseStream(stream: MediaStream): void {
 }
 
 // Rend l'URL du flux à passer en `streamURL`, ou `null` — caméra coupée, pas
-// encore acquise, ou permission refusée. L'appelant distingue ces trois cas par
-// ce qu'il affiche à la place, pas par cette valeur.
-export function useCameraPreview(enabled: boolean): string | null {
+// encore acquise, ou permission refusée. Ce dernier cas se signale aussi par
+// `onUnavailable`, à passer STABLE : une nouvelle fonction rouvrirait la caméra.
+export function useCameraPreview(enabled: boolean, onUnavailable: () => void): string | null {
   const [streamUrl, setStreamUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -54,7 +54,7 @@ export function useCameraPreview(enabled: boolean): string | null {
       .catch(() => {
         // Le refus de permission est le cas courant, pas l'exception : l'écran
         // reste utilisable sans image, et l'appelant affiche l'avatar.
-        if (!cancelled) setStreamUrl(null);
+        if (!cancelled) onUnavailable();
       });
 
     return () => {
@@ -62,7 +62,7 @@ export function useCameraPreview(enabled: boolean): string | null {
       if (acquired !== null) releaseStream(acquired);
       setStreamUrl(null);
     };
-  }, [enabled]);
+  }, [enabled, onUnavailable]);
 
   return streamUrl;
 }

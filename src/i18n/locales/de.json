@@ -50,6 +50,7 @@
   "call.cameraNumbered": "{{name}} {{index}}",
   "call.selectCamera": "Kamera auswählen",
   "call.deviceSwitchFailed": "Kamera konnte nicht gewechselt werden",
+  "call.cameraUnavailable": "Kamera nicht verfügbar. Prüfen Sie die Berechtigungen der App in den Geräteeinstellungen.",
   "call.output.bluetooth": "Bluetooth",
   "call.output.headset": "Kabelgebundenes Headset",
   "call.output.speaker": "Lautsprecher",

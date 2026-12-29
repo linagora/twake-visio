@@ -249,6 +249,43 @@ describe('PrejoinScreen', () => {
     );
   });
 
+  // Entrer « caméra allumée » sans y avoir accès affichait « Connexion
+  // impossible » sur iPhone, avec « Quitter » pour seule issue.
+  describe('sans accès à la caméra', () => {
+    beforeEach(async () => {
+      getUserMedia.mockRejectedValueOnce(new Error('refusé'));
+      jest.spyOn(rooms, 'fetchRoom').mockResolvedValue(ROOM);
+      await render(prejoin());
+      await waitFor(() =>
+        expect(screen.getByTestId('prejoin-camera-label')).toHaveTextContent(
+          'call.cameraUnavailable',
+        ),
+      );
+    });
+
+    it('coupe la caméra, et entre sans elle', async () => {
+      expect(screen.getByTestId('camera-switch')).toBeChecked();
+
+      await fireEvent.press(screen.getByTestId('join-call-btn'));
+
+      await waitFor(() =>
+        expect(mockReplace).toHaveBeenCalledWith('/room/reunion/call?camera=0&mic=0'),
+      );
+    });
+
+    // Android accorde l'accès dans ses réglages sans fermer l'application : y
+    // revenir et rallumer doit suffire.
+    it('la rouvre quand on la rallume, et ne parle plus de panne', async () => {
+      await fireEvent.press(screen.getByTestId('camera-switch'));
+
+      await waitFor(() => expect(screen.queryByTestId('prejoin-camera-label')).toBe(null));
+      expect(getUserMedia).toHaveBeenCalledTimes(2);
+
+      await fireEvent.press(screen.getByTestId('camera-switch'));
+      expect(screen.getByTestId('prejoin-camera-label')).toHaveTextContent('prejoin.cameraOff');
+    });
+  });
+
   // « Rejoindre » enchaîne quatre instructions, et chacune a son assertion :
   // la mémorisation (voir « le journal » et « le pré-join en invité »), la
   // demande d'entrée, la mise de côté de l'accès, la navigation. Les deux

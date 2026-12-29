@@ -25,6 +25,8 @@ async function lastStream(): Promise<Stream> {
   return await result.value;
 }
 
+const onUnavailable = jest.fn();
+
 describe('useCameraPreview', () => {
   beforeEach(() => {
     jest.clearAllMocks();
@@ -35,13 +37,13 @@ describe('useCameraPreview', () => {
     // Les deux états, chacun avec sa fixture : sans le second, une acquisition
     // inconditionnelle passerait.
     it("n'acquiert rien quand la caméra est coupée", async () => {
-      await renderHook(() => useCameraPreview(false));
+      await renderHook(() => useCameraPreview(false, onUnavailable));
 
       expect(getUserMedia).not.toHaveBeenCalled();
     });
 
     it('acquiert la caméra quand elle est demandée', async () => {
-      await renderHook(() => useCameraPreview(true));
+      await renderHook(() => useCameraPreview(true, onUnavailable));
 
       await waitFor(() => {
         expect(getUserMedia).toHaveBeenCalledTimes(1);
@@ -49,7 +51,7 @@ describe('useCameraPreview', () => {
     });
 
     it("rend l'URL du flux une fois acquis", async () => {
-      const view = await renderHook(() => useCameraPreview(true));
+      const view = await renderHook(() => useCameraPreview(true, onUnavailable));
 
       await waitFor(() => {
         expect(view.result.current).toMatch(/^fake-stream-/);
@@ -57,22 +59,35 @@ describe('useCameraPreview', () => {
     });
 
     it("rend null tant que rien n'est acquis", async () => {
-      const view = await renderHook(() => useCameraPreview(false));
+      const view = await renderHook(() => useCameraPreview(false, onUnavailable));
 
       expect(view.result.current).toBe(null);
     });
 
     // Le refus de permission est le cas courant, pas l'exception : l'écran doit
     // rester utilisable, pas planter.
-    it("rend null quand l'acquisition échoue", async () => {
+    it("rend null quand l'acquisition échoue, et le signale", async () => {
       getUserMedia.mockRejectedValue(new Error('refusé'));
 
-      const view = await renderHook(() => useCameraPreview(true));
+      const view = await renderHook(() => useCameraPreview(true, onUnavailable));
 
-      await waitFor(() => {
-        expect(getUserMedia).toHaveBeenCalled();
-      });
+      await waitFor(() => expect(onUnavailable).toHaveBeenCalledTimes(1));
       expect(view.result.current).toBe(null);
+    });
+
+    it("ne signale rien d'un échec arrivé une fois l'écran quitté", async () => {
+      let fail: (error: Error) => void = () => undefined;
+      getUserMedia.mockReturnValue(
+        new Promise((_resolve, reject) => {
+          fail = reject;
+        }),
+      );
+      const view = await renderHook(() => useCameraPreview(true, onUnavailable));
+      await view.unmount();
+
+      await act(async () => fail(new Error('refusé')));
+
+      expect(onUnavailable).not.toHaveBeenCalled();
     });
   });
 
@@ -80,7 +95,7 @@ describe('useCameraPreview', () => {
     // Une caméra jamais relâchée reste ALLUMÉE, témoin compris, après avoir
     // quitté l'écran. C'est le défaut le plus visible qu'un aperçu puisse avoir.
     it('relâche la caméra au démontage', async () => {
-      const view = await renderHook(() => useCameraPreview(true));
+      const view = await renderHook(() => useCameraPreview(true, onUnavailable));
       await waitFor(() => expect(view.result.current).not.toBe(null));
       const stream = await lastStream();
 
@@ -90,9 +105,12 @@ describe('useCameraPreview', () => {
     });
 
     it('relâche la caméra quand on la coupe', async () => {
-      const view = await renderHook((props: { on: boolean }) => useCameraPreview(props.on), {
-        initialProps: { on: true },
-      });
+      const view = await renderHook(
+        (props: { on: boolean }) => useCameraPreview(props.on, onUnavailable),
+        {
+          initialProps: { on: true },
+        },
+      );
       await waitFor(() => expect(view.result.current).not.toBe(null));
       const stream = await lastStream();
 
@@ -114,7 +132,7 @@ describe('useCameraPreview', () => {
       });
       getUserMedia.mockReturnValue(pending);
 
-      const view = await renderHook(() => useCameraPreview(true));
+      const view = await renderHook(() => useCameraPreview(true, onUnavailable));
       await view.unmount();
 
       const stream = new FakeMediaStream();
@@ -129,9 +147,12 @@ describe('useCameraPreview', () => {
     // Rallumer après avoir coupé doit REacquérir : sans cela, l'aperçu resterait
     // noir pour toujours après une seule bascule.
     it('réacquiert la caméra quand on la rallume', async () => {
-      const view = await renderHook((props: { on: boolean }) => useCameraPreview(props.on), {
-        initialProps: { on: true },
-      });
+      const view = await renderHook(
+        (props: { on: boolean }) => useCameraPreview(props.on, onUnavailable),
+        {
+          initialProps: { on: true },
+        },
+      );
       await waitFor(() => expect(view.result.current).not.toBe(null));
 
       await act(async () => {

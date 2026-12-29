@@ -64,6 +64,14 @@ export const mediaDevices = {
   getUserMedia: jest.fn(async (): Promise<unknown> => new FakeMediaStream()),
 };
 
+// Les classes que `src/call/backgroundEffect.ts` construit sur une piste native.
+export { FakeMediaStream as MediaStream, FakeMediaStreamTrack as MediaStreamTrack };
+
+// Accordé par défaut : le refus se demande dans le test qui le veut.
+export const permissions = {
+  request: jest.fn(async (): Promise<boolean> => true),
+};
+
 // `RTCView` est une vue native ; sous Jest elle n'existe pas. Le double la
 // remplace par un composant hôte inerte qui GARDE ses props, pour que
 // `streamURL` et `mirror` restent assertables — ce sont des props que le vrai

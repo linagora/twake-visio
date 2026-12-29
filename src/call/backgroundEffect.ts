@@ -1,4 +1,4 @@
-import { MediaStream, MediaStreamTrack } from '@livekit/react-native-webrtc';
+import { MediaStream, MediaStreamTrack, permissions } from '@livekit/react-native-webrtc';
 import { Track, type Room } from 'livekit-client';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { useEffect, useState } from 'react';
@@ -80,13 +80,8 @@ export async function publishEffectCamera(
   fps = 30,
   facingMode = 'user',
 ): Promise<MediaStreamTrack | null> {
-  if (nativeModule === null) return null;
-  const descriptor = await nativeModule.createCameraTrack(width, height, fps, facingMode);
-  const track = new MediaStreamTrack({
-    ...descriptor,
-    constraints: {},
-    settings: { deviceId: descriptor.deviceId, frameRate: fps, height, width },
-  });
+  const track = await createEffectCameraTrack(width, height, fps, facingMode);
+  if (track === null) return null;
   await room.localParticipant.publishTrack(track as never, {
     simulcast: false,
     source: Track.Source.Camera,
@@ -163,8 +158,11 @@ export function createEffectPreviewStream(track: MediaStreamTrack): {
  * `createCameraTrack` résout laisserait une piste vivante que plus personne ne
  * référence. Le nettoyage ne peut pas l'arrêter, il ne la connaît pas encore ;
  * c'est donc la résolution elle-même qui doit le faire.
+ *
+ * `onUnavailable` dit que la caméra ne s'est pas ouverte, le plus souvent faute
+ * d'autorisation. À passer STABLE : une nouvelle fonction rouvrirait la caméra.
  */
-export function useEffectCameraPreview(enabled: boolean): string | null {
+export function useEffectCameraPreview(enabled: boolean, onUnavailable: () => void): string | null {
   const [url, setUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -174,7 +172,10 @@ export function useEffectCameraPreview(enabled: boolean): string | null {
 
     createEffectCameraTrack()
       .then((track) => {
-        if (track === null) return;
+        if (track === null) {
+          if (!cancelled) onUnavailable();
+          return;
+        }
         const preview = createEffectPreviewStream(track);
         if (cancelled) {
           preview.stop();
@@ -184,7 +185,7 @@ export function useEffectCameraPreview(enabled: boolean): string | null {
         setUrl(preview.url);
       })
       .catch(() => {
-        if (!cancelled) setUrl(null);
+        if (!cancelled) onUnavailable();
       });
 
     return () => {
@@ -192,12 +193,17 @@ export function useEffectCameraPreview(enabled: boolean): string | null {
       acquired?.stop();
       setUrl(null);
     };
-  }, [enabled]);
+  }, [enabled, onUnavailable]);
 
   return url;
 }
 
-/** La piste caméra à effet, SANS publication — pour l'aperçu. */
+/**
+ * La piste caméra à effet, SANS publication. `null` quand l'accès est refusé.
+ *
+ * L'accès se demande ici : le natif ouvre la caméra sans rien demander, et rend
+ * sans autorisation une piste qui ne filme jamais, donc un rectangle noir.
+ */
 export async function createEffectCameraTrack(
   width = 640,
   height = 480,
@@ -205,6 +211,7 @@ export async function createEffectCameraTrack(
   facingMode = 'user',
 ): Promise<MediaStreamTrack | null> {
   if (nativeModule === null) return null;
+  if (!(await permissions.request({ name: 'camera' }))) return null;
   const descriptor = await nativeModule.createCameraTrack(width, height, fps, facingMode);
   return new MediaStreamTrack({
     ...descriptor,
