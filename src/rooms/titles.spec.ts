@@ -1,4 +1,4 @@
-import { findRoomTitle, forgetRoomTitle, rememberRoomTitle } from 'src/rooms/titles';
+import { findRoomTitle, forgetRoomTitle, getRoomLabel, rememberRoomTitle } from 'src/rooms/titles';
 
 describe('titres de salon', () => {
   afterEach(() => {
@@ -38,6 +38,13 @@ describe('titres de salon', () => {
     rememberRoomTitle('abc-defg-hij', '   ');
 
     expect(findRoomTitle('abc-defg-hij')).toBe(null);
+  });
+
+  it('nomme un salon par son intitulé, ou à défaut par ce que dit le serveur', () => {
+    rememberRoomTitle('abc-defg-hij', 'Point hebdo');
+
+    expect(getRoomLabel({ slug: 'abc-defg-hij', name: 'abc-defg-hij' })).toBe('Point hebdo');
+    expect(getRoomLabel({ slug: 'klm-nopq-rst', name: 'Revue' })).toBe('Revue');
   });
 
   it('oublie un intitulé sur demande', () => {

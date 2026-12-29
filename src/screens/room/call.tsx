@@ -68,6 +68,7 @@ import { ReactionOverlay } from 'src/screens/room/reactionOverlay';
 import { RecordingIndicator } from 'src/screens/room/recordingIndicator';
 import { WaitingBanner } from 'src/screens/room/waitingBanner';
 import { rememberVisitEnd } from 'src/rooms/journal';
+import { getRoomLabel } from 'src/rooms/titles';
 import { readPreferences } from 'src/settings/preferences';
 import { tokens } from 'src/ui/tokens';
 
@@ -1236,7 +1237,7 @@ export function CallScreen(): React.ReactElement {
             elapsedSeconds={elapsedSeconds}
             onParticipantsPress={handleToggleParticipants}
             participantCount={participants.length}
-            title={access?.room.name ?? ''}
+            title={access === null ? '' : getRoomLabel(access.room)}
           />
 
           {/* Vu de tout le monde, y compris de qui n'a aucun bouton : ne rend

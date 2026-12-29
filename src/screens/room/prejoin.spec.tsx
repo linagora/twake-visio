@@ -14,6 +14,7 @@ import * as accounts from 'src/auth/accounts';
 import * as guest from 'src/auth/guest';
 import * as visitor from 'src/auth/visitor';
 import * as pending from 'src/call/pendingAccess';
+import * as titles from 'src/rooms/titles';
 import { tokens } from 'src/ui/tokens';
 import { PrejoinScreen } from './prejoin';
 
@@ -684,6 +685,36 @@ describe('PrejoinScreen', () => {
         ROOM.value.name,
         expect.any(Number),
       );
+    });
+
+    // Le serveur ne connaît que le code : sans l'intitulé gardé ici, le nom
+    // demandé à la création n'apparaissait nulle part.
+    it('nomme la réunion comme on l’a appelée en la créant, à l’écran et au journal', async () => {
+      titles.rememberRoomTitle('reunion', 'Point hebdo');
+      jest.spyOn(rooms, 'fetchRoom').mockResolvedValue(ROOM);
+
+      await render(prejoin());
+      await waitFor(() => {
+        expect(screen.getByTestId('prejoin-room-name')).toHaveTextContent('Point hebdo');
+      });
+      await fireEvent.press(screen.getByTestId('join-call-btn'));
+      titles.forgetRoomTitle('reunion');
+
+      expect(journal.rememberVisit).toHaveBeenCalledWith(
+        'reunion',
+        'Point hebdo',
+        expect.any(Number),
+      );
+    });
+
+    it('tronque un intitulé long au lieu de le laisser sortir de l’écran', async () => {
+      jest.spyOn(rooms, 'fetchRoom').mockResolvedValue(ROOM);
+
+      await render(prejoin());
+      await waitFor(() => {
+        expect(screen.getByTestId('prejoin-room-name')).toHaveStyle({ flexShrink: 1 });
+      });
+      expect(screen.getByTestId('prejoin-room-name')).toHaveProp('numberOfLines', 1);
     });
 
     it('n’enregistre rien tant qu’on n’a pas rejoint', async () => {
