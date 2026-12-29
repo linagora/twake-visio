@@ -23,6 +23,7 @@ import { getRoomLabel } from 'src/rooms/titles';
 import {
   applyEffect,
   areEffectsSupported,
+  readEffect,
   useEffectCameraPreview,
   type BackgroundEffect,
 } from 'src/call/backgroundEffect';
@@ -258,7 +259,7 @@ export function PrejoinScreen(): React.ReactElement {
   // L'effet choisi AVANT d'entrer. Il est appliqué au natif dès la sélection,
   // donc l'aperçu au-dessus le montre — c'est le seul aperçu qui vaille, les
   // vignettes du panneau ne sont que des numéros.
-  const [effect, setEffect] = useState<BackgroundEffect>({ kind: 'none' });
+  const [effect, setEffect] = useState<BackgroundEffect>(readEffect);
   const [effectsOpen, setEffectsOpen] = useState(false);
 
   // Cet écran n'a pas de Snackbar : un échec de routage y serait muet. Le

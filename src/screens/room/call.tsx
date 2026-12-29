@@ -33,12 +33,10 @@ import { createHiddenStore, withoutHidden } from 'src/call/hiddenStore';
 import {
   applyEffect,
   areEffectsSupported,
-  publishEffectCamera,
+  readEffect,
   type BackgroundEffect,
 } from 'src/call/backgroundEffect';
-import { useInterruptionRecovery } from 'src/call/interruption';
 import type { ParticipantView, Tile } from 'src/call/layout';
-import { setCameraEnabled, setMicrophoneEnabled, type FacingMode } from 'src/call/media';
 import { createRoomViewStore } from 'src/call/participants';
 import {
   ensureBluetoothPermission,
@@ -67,6 +65,7 @@ import { LeaveSheet } from 'src/screens/room/leaveSheet';
 import { RaisedHandsBanner } from 'src/screens/room/raisedHandsBanner';
 import { ReactionOverlay } from 'src/screens/room/reactionOverlay';
 import { RecordingIndicator } from 'src/screens/room/recordingIndicator';
+import { useCallDevices } from 'src/screens/room/useCallDevices';
 import { WaitingBanner } from 'src/screens/room/waitingBanner';
 import { rememberVisitEnd } from 'src/rooms/journal';
 import { getRoomLabel } from 'src/rooms/titles';
@@ -87,6 +86,7 @@ type MessageKey =
   | 'call.removed'
   | 'call.joinedElsewhere'
   | 'call.permissionsDenied'
+  | 'call.cameraUnavailable'
   | 'call.deviceSwitchFailed'
   | 'call.handFailed'
   | 'chat.sendFailed'
@@ -291,14 +291,6 @@ export function CallScreen(): React.ReactElement {
     getVisitor() === null ? 'error.unauthorized' : null,
   );
 
-  // Le SDK n'expose pas la face courante d'une piste : c'est l'écran qui la
-  // conserve, et il la reprend du `CameraChoice` que le menu lui rend — par
-  // `onFacingChange`, puisque le menu vit dans `CallControlBar`. Le SEUL des
-  // états de périphérique qui reste ici, parce que c'est le seul que quelqu'un
-  // d'autre lise : `useCallLayout`, plus bas, en tire le miroir de la vignette
-  // locale.
-  const [facing, setFacing] = useState<FacingMode>('user');
-
   // La Room est prête et son identité stable dès le premier rendu — la session
   // la construit dans son constructeur. Le crochet doit être appelé ici, avant
   // les sorties anticipées ci-dessous : il n'y a pas de rendu où l'écran aurait
@@ -333,11 +325,52 @@ export function CallScreen(): React.ReactElement {
   // remesurée en une trame au remontage.
   const [box, setBox] = useState<Box | null>(null);
 
-  // Reprise après interruption. Posé sur l'écran et non sur la barre de
-  // commandes : la barre disparaît en plein écran, alors que la reprise doit
-  // valoir pour toute la durée de la séance. L'état DÉSIRÉ est lu dans les
-  // publications de LiveKit, donc rien n'a besoin de descendre d'ici.
-  useInterruptionRecovery(session.getRoom());
+  // `ApiResult<void>` rend son échec ordinaire — un salon dont on n'est plus
+  // administrateur, un 403 — comme une *valeur* (`{ ok: false }`), jamais
+  // comme un rejet : un simple `.catch()` sur ces trois actions ne le
+  // verrait donc jamais passer. Une seule case pour toutes les familles.
+  //
+  // Le `kind` est porté AVEC la clé, et il ne sert qu'à une chose : décider ce
+  // qu'un succès a le droit d'effacer. Sans lui, chaque famille posait `null`
+  // sans regarder ce qu'elle effaçait, et un message de chat parti effaçait en
+  // silence un refus de modération que personne n'avait encore lu. Le geste qui
+  // efface n'avait alors rien à voir avec ce qu'il effaçait.
+  //
+  // Une SEULE Snackbar reste : deux se superposeraient au même endroit de
+  // l'écran. C'est donc la mémoire de la provenance qui est ajoutée, pas une
+  // seconde surface.
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  // Poser ou effacer un message, du point de vue d'UNE famille.
+  //
+  //   - une clé  ⇒ elle pose la sienne, quelle que soit celle qui s'affichait.
+  //     Un échec plus récent est le plus intéressant, et il n'y a qu'une case ;
+  //   - `null`   ⇒ elle vient de RÉUSSIR, donc elle n'efface que SON propre
+  //     message, et laisse intact celui d'une autre.
+  //
+  // Une mise à jour FONCTIONNELLE, jamais une lecture de `notice` dans la
+  // fermeture : ces rappels partent depuis des promesses résolues bien après le
+  // rendu qui les a créés, et liraient sinon un `notice` périmé — celui qui
+  // s'affichait au moment du geste, pas celui qui s'affiche à la réponse.
+  //
+  // Stable, parce que `useCallDevices` la lit jusque dans l'effet de connexion :
+  // une nouvelle fonction à chaque rendu fermerait la séance.
+  const postNotice = useCallback((kind: NoticeKind, key: MessageKey | null): void => {
+    setNotice((current) => {
+      if (key !== null) return { kind, key };
+      return current !== null && current.kind === kind ? null : current;
+    });
+  }, []);
+
+  // Le micro, la caméra, le son : une seule famille pour les messages.
+  const postDeviceNotice = useCallback(
+    (key: 'call.cameraUnavailable' | 'call.deviceSwitchFailed' | null): void =>
+      postNotice('device', key),
+    [postNotice],
+  );
+
+  const devices = useCallDevices(session.getRoom(), entry, postDeviceNotice);
+  const { openAtEntry } = devices;
 
   // Les personnes que l'on a masquées pour soi. Une seule règle : rien de ce
   // qui vient d'elles ne s'affiche plus — scène, discussion, réactions, mains
@@ -355,7 +388,7 @@ export function CallScreen(): React.ReactElement {
   //
   // `null` tant que la boîte l'est : il n'y a pas de disposition possible sans
   // savoir dans quoi on dispose.
-  const layout = useCallLayout(session.getRoom(), facing, box, pin, hidden);
+  const layout = useCallLayout(session.getRoom(), devices.facing, box, pin, hidden);
 
   // Résolue contre la disposition présente, comme l'épinglage : une tuile qui
   // disparaît (la personne quitte la séance) ne laisse pas l'écran figé sur du
@@ -517,46 +550,6 @@ export function CallScreen(): React.ReactElement {
   // produiraient un résultat qui dépend de leur ordre d'arrivée au serveur.
   const [handBusy, setHandBusy] = useState(false);
 
-  // `ApiResult<void>` rend son échec ordinaire — un salon dont on n'est plus
-  // administrateur, un 403 — comme une *valeur* (`{ ok: false }`), jamais
-  // comme un rejet : un simple `.catch()` sur ces trois actions ne le
-  // verrait donc jamais passer. Une seule case pour toutes les familles.
-  //
-  // Le `kind` est porté AVEC la clé, et il ne sert qu'à une chose : décider ce
-  // qu'un succès a le droit d'effacer. Sans lui, chaque famille posait `null`
-  // sans regarder ce qu'elle effaçait, et un message de chat parti effaçait en
-  // silence un refus de modération que personne n'avait encore lu. Le geste qui
-  // efface n'avait alors rien à voir avec ce qu'il effaçait.
-  //
-  // Une SEULE Snackbar reste : deux se superposeraient au même endroit de
-  // l'écran. C'est donc la mémoire de la provenance qui est ajoutée, pas une
-  // seconde surface.
-  const [notice, setNotice] = useState<Notice | null>(null);
-
-  // Poser ou effacer un message, du point de vue d'UNE famille.
-  //
-  //   - une clé  ⇒ elle pose la sienne, quelle que soit celle qui s'affichait.
-  //     Un échec plus récent est le plus intéressant, et il n'y a qu'une case ;
-  //   - `null`   ⇒ elle vient de RÉUSSIR, donc elle n'efface que SON propre
-  //     message, et laisse intact celui d'une autre.
-  //
-  // Une mise à jour FONCTIONNELLE, jamais une lecture de `notice` dans la
-  // fermeture : ces rappels partent depuis des promesses résolues bien après le
-  // rendu qui les a créés, et liraient sinon un `notice` périmé — celui qui
-  // s'affichait au moment du geste, pas celui qui s'affiche à la réponse.
-  //
-  // Une fonction simple, pas un `useCallback` : elle ne descend dans aucune
-  // liste de dépendances, et le compilateur React refuse une mémoïsation
-  // manuelle dont il ne peut pas reproduire les dépendances
-  // (`react-hooks/preserve-manual-memoization`). Même forme que les onze autres
-  // gestionnaires de cet écran.
-  const postNotice = (kind: NoticeKind, key: MessageKey | null): void => {
-    setNotice((current) => {
-      if (key !== null) return { kind, key };
-      return current !== null && current.kind === kind ? null : current;
-    });
-  };
-
   // Une deuxième lecture de la Room, indépendante de `useCallLayout` :
   // celle-ci choisit qui a la scène et réordonne la bande sous le doigt à
   // chaque changement de locuteur (voir `src/call/layout`) — un panneau de
@@ -666,7 +659,7 @@ export function CallScreen(): React.ReactElement {
   // L'effet d'arrière-plan, réglable EN SÉANCE. `applyEffect` ne touche pas à
   // la piste : le décorateur natif change de mode, donc aucune renégociation
   // avec le serveur et aucune coupure chez les autres participants.
-  const [effect, setEffect] = useState<BackgroundEffect>({ kind: 'none' });
+  const [effect, setEffect] = useState<BackgroundEffect>(readEffect);
 
   const handleEffectSelect = (next: BackgroundEffect): void => {
     setEffect(next);
@@ -782,40 +775,7 @@ export function CallScreen(): React.ReactElement {
 
         // Le choix du pré-écran, ou à défaut les Réglages : entrer micro ouvert
         // quand la personne l'avait coupé la ferait parler sans le savoir.
-        await setMicrophoneEnabled(session.getRoom(), entry.micOn);
-
-        // **La caméra à EFFET, quand la plateforme la porte.**
-        //
-        // `setCameraEnabled` demande à LiveKit de fabriquer sa propre piste,
-        // par `getUserMedia` : le décorateur de segmentation n'y est pas, donc
-        // aucun effet ne peut y apparaître. Le pré-join, lui, montrait bien le
-        // flou — il monte la piste à effet pour son aperçu —, et c'est ce qui
-        // rendait le défaut si déroutant : on choisissait un fond, on le
-        // voyait, puis il disparaissait en entrant.
-        //
-        // L'effet lui-même n'a pas à être retransmis : le processeur natif est
-        // unique et garde le dernier `setEffect`. Publier la bonne piste suffit
-        // à retrouver le choix fait au pré-join.
-        // **Et si la piste à effet échoue, on publie la caméra ORDINAIRE.**
-        //
-        // Sans ce repli, un module natif qui jette emporte toute la vidéo :
-        // l'exception remonte au `catch` de cette chaîne, qui affiche
-        // « Connexion impossible » — pour une séance dont la connexion est
-        // parfaitement établie. Perdre un fond est un désagrément ; perdre la
-        // caméra est une panne.
-        //
-        // Le cas n'est pas théorique : `areEffectsSupported()` rend vrai sur
-        // iOS depuis que le module Vision existe, et ce module n'a JAMAIS
-        // tourné — il compile, c'est tout.
-        let published = false;
-        if (entry.cameraOn && areEffectsSupported()) {
-          published = await publishEffectCamera(session.getRoom())
-            .then((track) => track !== null)
-            .catch(() => false);
-        }
-        if (!published) {
-          await setCameraEnabled(session.getRoom(), entry.cameraOn);
-        }
+        await openAtEntry();
       })
       .catch(() => {
         if (!cancelled) setFailure('error.network');
@@ -824,7 +784,7 @@ export function CallScreen(): React.ReactElement {
     return () => {
       cancelled = true;
     };
-  }, [session, slug, entry, router]);
+  }, [session, slug, openAtEntry, router]);
 
   // Le lien porte sur l'instance du VISITEUR, jamais sur une constante : une
   // personne connectée ailleurs — ou un invité entré par un autre serveur —
@@ -1343,13 +1303,13 @@ export function CallScreen(): React.ReactElement {
       <CallControlBar
         hidden={fullscreenTile !== null}
         room={session.getRoom()}
-        defaultMicOn={entry.micOn}
-        defaultCameraOn={entry.cameraOn}
-        onFacingChange={setFacing}
-        // La barre ne connaît pas les autres familles : elle n'en est qu'une, et
-        // ne dit qu'« échec » ou « réussite » sur le changement de
-        // périphérique. C'est ici, à sa frontière, que sa provenance est posée.
-        onNotice={(key) => postNotice('device', key)}
+        micOn={devices.micOn}
+        cameraOn={devices.cameraOn}
+        facing={devices.facing}
+        onMicToggle={devices.toggleMic}
+        onCameraToggle={devices.toggleCamera}
+        onFacingSelect={devices.changeFacing}
+        onNotice={postDeviceNotice}
         handRaised={handRaised}
         handBusy={handBusy}
         hands={hands}

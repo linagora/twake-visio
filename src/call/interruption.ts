@@ -3,6 +3,9 @@ import type { Room } from 'livekit-client';
 import { useEffect, useRef } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 
+import { restartCamera } from 'src/call/camera';
+import type { FacingMode } from 'src/call/media';
+
 // Les deux sources que le système retire à une application d'arrière-plan.
 // Mesuré sur Pixel 10 Pro Fold (API 36), séance en cours : `dumpsys
 // media.camera` journalise `DISCONNECT … (PID 0)` — PID 0, donc un retrait par
@@ -45,48 +48,35 @@ import { AppState, type AppStateStatus } from 'react-native';
 // reprise manquée est une caméra morte pour le reste de la séance. Le compromis
 // n'est pas symétrique.
 // ─────────────────────────────────────────────────────────────────────────────
-const INTERRUPTED_SOURCES = [Track.Source.Camera, Track.Source.Microphone] as const;
+async function restartMicrophone(room: Room): Promise<void> {
+  const publication = room.localParticipant.getTrackPublication(Track.Source.Microphone);
+  // La reprise rejoue l'état DÉSIRÉ, pas l'état constaté : un micro que la
+  // personne a coupé exprès doit le rester, et `restartTrack()` recapture sans
+  // regarder l'état coupé.
+  if (publication === undefined || publication.isMuted) return;
+  await publication.track?.restartTrack();
+}
 
 /**
- * Recapture les pistes locales après une interruption.
+ * Recapture les pistes locales après une interruption, SANS CONDITION : voir le
+ * bloc ci-dessus.
  *
- * `setCameraEnabled(room, true)` ne convient PAS ici, et c'est le piège de ce
- * défaut : tant qu'une publication existe, `setTrackEnabled` se contente d'un
- * `track.unmute()` et ne rappelle `createTracks()` que si rien n'est publié
- * (`livekit-client.esm.mjs`, `setTrackEnabled`). Or la publication survit très
- * bien à l'arrière-plan — LiveKit n'a jamais su que le système avait pris la
- * caméra. L'appel serait donc silencieusement sans effet.
+ * La caméra se republie, avec son effet. `restartTrack()` de LiveKit rouvre la
+ * caméra ordinaire : le flou disparaissait alors chez les autres, sans que rien
+ * ne le dise. Et `setCameraEnabled(true)` n'y peut rien tant qu'une publication
+ * existe, il se contente d'un `unmute()`.
  *
- * `restartTrack()` est la seule voie qui repasse par `getUserMedia`.
+ * Chacune pour soi : une caméra qui ne revient pas ne doit pas laisser le micro
+ * muet pour le reste de la séance. `onCameraLost` le dit à l'écran, qui
+ * l'annoncerait sinon allumée.
  */
-export async function restartLocalCapture(room: Room): Promise<void> {
-  for (const source of INTERRUPTED_SOURCES) {
-    // Le corps entier est dans le `try`, et pas seulement l'appel : isolé par
-    // source, à dessein. Une permission retirée sur la caméra ne doit pas
-    // laisser le micro muet pour le reste de la séance, et il n'y a rien à
-    // dire à l'appelant — la seule action utile est déjà tentée.
-    try {
-      const publication = room.localParticipant.getTrackPublication(source);
-      if (publication === undefined) continue;
-
-      // La reprise rejoue l'état DÉSIRÉ, pas l'état constaté : une caméra que
-      // la personne a coupée exprès doit le rester. `LocalTrack.restart()`
-      // recapture sans regarder l'état coupé — la garde ne peut donc être
-      // qu'ici. C'est aussi celle que LiveKit s'applique à lui-même
-      // (`!this.isMuted`).
-      if (publication.isMuted) continue;
-
-      const track = publication.track;
-      if (track === undefined) continue;
-
-      // SANS CONDITION, et ce n'est pas un oubli — voir le bloc au-dessus de
-      // `INTERRUPTED_SOURCES`. Toute garde « la capture est-elle encore
-      // vivante ? » a été mesurée AVEUGLE sur cet appareil.
-      await track.restartTrack();
-    } catch {
-      // Voir le commentaire au-dessus du `try`.
-    }
-  }
+export async function restartLocalCapture(
+  room: Room,
+  facing: FacingMode,
+  onCameraLost: () => void,
+): Promise<void> {
+  await restartCamera(room, facing).catch(onCameraLost);
+  await restartMicrophone(room).catch(() => undefined);
 }
 
 /**
@@ -107,7 +97,11 @@ export async function restartLocalCapture(room: Room): Promise<void> {
  *   avec : 6/6, puis 3/3 encore après rétablissement du crochet — 9/9 en tout,
  *          la caméra reprise 2 à 3 secondes après le retour à l'avant-plan.
  */
-export function useInterruptionRecovery(room: Room): void {
+export function useInterruptionRecovery(
+  room: Room,
+  facing: FacingMode,
+  onCameraLost: () => void,
+): void {
   // Un `ref` plutôt qu'un état : le changer ne doit rien re-rendre, et
   // l'abonnement doit lire la valeur courante sans se reposer.
   const interrupted = useRef(false);
@@ -137,9 +131,9 @@ export function useInterruptionRecovery(room: Room): void {
 
       // Détachée à dessein : un écouteur d'`AppState` ne peut pas attendre, et
       // `restartLocalCapture` ne rejette jamais.
-      void restartLocalCapture(room);
+      void restartLocalCapture(room, facing, onCameraLost);
     });
 
     return () => subscription.remove();
-  }, [room]);
+  }, [room, facing, onCameraLost]);
 }

@@ -4,7 +4,6 @@ import React from 'react';
 import { PaperProvider } from 'react-native-paper';
 
 import type { BackgroundEffect } from 'src/call/backgroundEffect';
-import * as effects from 'src/call/backgroundEffect';
 import type { CameraChoice } from 'src/call/devices';
 import type { RaisedHand } from 'src/call/hands';
 import * as media from 'src/call/media';
@@ -29,15 +28,12 @@ jest.mock(
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
 
-// Bouchonné en entier plutôt qu'espionné : la barre n'appelle rien de ce module
-// au montage, mais l'appui qui bascule le micro y entre, et une `Room` vide n'a
-// aucune piste à publier.
+// Bouchonné en entier plutôt qu'espionné : une `Room` vide n'a aucune caméra à
+// lire.
 jest.mock('src/call/media', () => ({
   listCameras: jest.fn(() => Promise.resolve([])),
   readActiveCameraId: jest.fn(() => null),
   selectCamera: jest.fn(() => Promise.resolve(true)),
-  setCameraEnabled: jest.fn(() => Promise.resolve()),
-  setMicrophoneEnabled: jest.fn(() => Promise.resolve()),
 }));
 
 // `animation.scale` à zéro ramène à zéro la durée des animations d'opacité de
@@ -65,8 +61,13 @@ const BACK_CAMERA: CameraChoice = {
 };
 
 type Overrides = {
-  defaultMicOn?: boolean;
-  defaultCameraOn?: boolean;
+  micOn?: boolean;
+  cameraOn?: boolean;
+  facing?: media.FacingMode;
+  onMicToggle?: () => void;
+  onCameraToggle?: () => void;
+  onFacingSelect?: (facing: media.FacingMode) => Promise<boolean>;
+  onNotice?: (key: 'call.deviceSwitchFailed' | null) => void;
   unread?: number;
   hands?: readonly RaisedHand[];
   handRaised?: boolean;
@@ -88,10 +89,13 @@ function bar(overrides: Overrides = {}): React.ReactElement {
     <CallControlBar
       hidden={false}
       room={ROOM}
-      defaultMicOn={overrides.defaultMicOn ?? true}
-      defaultCameraOn={overrides.defaultCameraOn ?? true}
-      onFacingChange={jest.fn()}
-      onNotice={jest.fn()}
+      micOn={overrides.micOn ?? true}
+      cameraOn={overrides.cameraOn ?? true}
+      facing={overrides.facing ?? 'user'}
+      onMicToggle={overrides.onMicToggle ?? jest.fn()}
+      onCameraToggle={overrides.onCameraToggle ?? jest.fn()}
+      onFacingSelect={overrides.onFacingSelect ?? jest.fn(async () => true)}
+      onNotice={overrides.onNotice ?? jest.fn()}
       handRaised={overrides.handRaised ?? false}
       handBusy={overrides.handBusy ?? false}
       hands={overrides.hands ?? []}
@@ -122,13 +126,13 @@ function fill(testID: string): ReturnType<typeof screen.getByTestId> {
 }
 
 describe('CallControlBar', () => {
-  // Ce fichier espionne `src/call/backgroundEffect`, un objet de MODULE partagé
-  // entre les tests. Sans cette restauration, le dernier espion fuit vers les
-  // suivants — mesuré ici : un `republishEffectCamera` espionné dans un test
-  // gardait son compte d'appels et faisait échouer le test voisin, qui vérifie
-  // justement qu'il n'est PAS appelé. Dix-huit specs de ce dépôt le font déjà.
+  // `src/call/media` est un objet de MODULE partagé entre les tests : sans cette
+  // remise à zéro, la liste de caméras d'un test fuit vers les suivants.
   beforeEach(() => {
     jest.restoreAllMocks();
+    jest.mocked(media.listCameras).mockReset().mockResolvedValue([]);
+    jest.mocked(media.readActiveCameraId).mockReset().mockReturnValue(null);
+    jest.mocked(media.selectCamera).mockReset().mockResolvedValue(true);
   });
 
   it('pose le voile translucide de la barre sur chaque commande neutre', async () => {
@@ -147,38 +151,32 @@ describe('CallControlBar', () => {
   it('remplit le micro coupé de rouge, et lui seul', async () => {
     // La caméra dans la même passe : un `barStyles.danger` posé sans condition
     // rendrait le micro juste, et rien ne le dirait.
-    await render(bar({ defaultMicOn: false }));
+    await render(bar({ micOn: false }));
 
     expect(fill('mic-toggle')).toHaveStyle({ backgroundColor: tokens.color.danger });
     expect(fill('camera-toggle')).toHaveStyle({ backgroundColor: BAR_SURFACE_COLOR });
   });
 
   it('remplit la caméra coupée de rouge, et elle seule', async () => {
-    await render(bar({ defaultCameraOn: false }));
+    await render(bar({ cameraOn: false }));
 
     expect(fill('camera-toggle')).toHaveStyle({ backgroundColor: tokens.color.danger });
     expect(fill('mic-toggle')).toHaveStyle({ backgroundColor: BAR_SURFACE_COLOR });
   });
 
-  it('suit la bascule, jamais la seule valeur d’entrée', async () => {
-    // Sans cet appui, un style branché sur `defaultMicOn` au lieu de `micOn`
-    // passerait les deux tests ci-dessus : leurs fixtures posent les deux
-    // valeurs égales, par construction.
-    await render(bar());
+  it.each([
+    ['du micro', 'mic-toggle', 'onMicToggle'],
+    ['de la caméra', 'camera-toggle', 'onCameraToggle'],
+  ] as const)("transmet l'appui sur le bouton %s, et lui seul", async (_label, testID, prop) => {
+    const pressed = { onMicToggle: jest.fn(), onCameraToggle: jest.fn() };
+    await render(bar(pressed));
 
-    expect(fill('mic-toggle')).toHaveStyle({ backgroundColor: BAR_SURFACE_COLOR });
-    await fireEvent.press(screen.getByTestId('mic-toggle'));
+    await fireEvent.press(screen.getByTestId(testID));
 
-    expect(fill('mic-toggle')).toHaveStyle({ backgroundColor: tokens.color.danger });
-  });
-
-  it('suit aussi la bascule de la caméra', async () => {
-    await render(bar());
-
-    expect(fill('camera-toggle')).toHaveStyle({ backgroundColor: BAR_SURFACE_COLOR });
-    await fireEvent.press(screen.getByTestId('camera-toggle'));
-
-    expect(fill('camera-toggle')).toHaveStyle({ backgroundColor: tokens.color.danger });
+    expect(pressed[prop]).toHaveBeenCalledTimes(1);
+    expect(pressed.onMicToggle.mock.calls.length + pressed.onCameraToggle.mock.calls.length).toBe(
+      1,
+    );
   });
 
   it('fait de « raccrocher » une pastille pleine, pas un glyphe rouge sur fond noir', async () => {
@@ -299,83 +297,161 @@ describe('CallControlBar', () => {
     // Ce qui EST observable, c'est l'état que la couleur accompagne — et il est
     // gardé par les deux libellés ci-dessus.
   });
-  // Les DEUX polarités, et il les faut : `effect` vaut `null` dans toutes les
-  // fixtures de ce fichier, donc la branche à effet n'était empruntée par
-  // aucun test. C'est exactement ce qui a laissé passer le défaut — le
-  // propriétaire est passé en caméra arrière, est revenu à l'avant, et son
-  // fond avait disparu sans possibilité d'en remettre un.
   describe("le changement d'objectif", () => {
-    it('REPUBLIE la piste à effet quand un effet est actif', async () => {
-      // La liste est vide par défaut dans ce fichier : sans caméra à choisir,
-      // le test presserait un élément absent et passerait pour la mauvaise
-      // raison.
-      jest.mocked(media.listCameras).mockResolvedValue([BACK_CAMERA]);
-      const republish = jest.spyOn(effects, 'republishEffectCamera').mockResolvedValue({} as never);
-      const select = jest.mocked(media.selectCamera);
-      select.mockClear();
+    const BLUR: BackgroundEffect = { kind: 'blur' };
+    const NONE: BackgroundEffect = { kind: 'none' };
+    const UNKNOWN_CAMERA: CameraChoice = {
+      deviceId: 'cam-usb',
+      facing: 'unknown',
+      nameKey: 'call.cameraUnknown',
+      ordinal: null,
+    };
 
-      await render(bar({ effect: { kind: 'blur' } }));
+    beforeEach(() => {
+      jest.mocked(media.listCameras).mockResolvedValue([FRONT_CAMERA, BACK_CAMERA, UNKNOWN_CAMERA]);
+    });
+
+    async function openMenu(): Promise<void> {
       await fireEvent.press(screen.getByTestId('camera-menu-btn'));
       await waitFor(() => expect(screen.getByTestId('camera-option-cam-back')).toBeTruthy());
+    }
 
-      await fireEvent.press(screen.getByTestId('camera-option-cam-back'));
+    async function choose(deviceId: string): Promise<void> {
+      await openMenu();
+      await fireEvent.press(screen.getByTestId(`camera-option-${deviceId}`));
+    }
 
-      expect(republish).toHaveBeenCalledWith(ROOM, 'environment');
-      // Et SURTOUT pas `selectCamera` : il passe par `switchActiveDevice`, qui
-      // remplace la piste par une piste sans le décorateur de segmentation.
-      expect(select).not.toHaveBeenCalled();
+    // La barre et l'écran tels qu'ils s'enchaînent : l'effet et la face
+    // redescendent en props, comme `call.tsx` les tient.
+    function Meeting({
+      onOpen,
+      effectAtEntry,
+    }: {
+      onOpen: (facing: media.FacingMode, effect: BackgroundEffect) => Promise<boolean>;
+      effectAtEntry: BackgroundEffect;
+    }): React.ReactElement {
+      const [effect, setEffect] = React.useState(effectAtEntry);
+      const [facing, setFacing] = React.useState<media.FacingMode>('user');
+      const current = React.useRef(effectAtEntry);
+      return bar({
+        effect,
+        facing,
+        onEffectSelect: (next) => {
+          current.current = next;
+          setEffect(next);
+        },
+        onFacingSelect: async (next) => {
+          const isOpen = await onOpen(next, current.current);
+          if (isOpen) setFacing(next);
+          return isOpen;
+        },
+      });
+    }
+
+    it("ouvre la face choisie, et la coche une fois l'objectif ouvert", async () => {
+      const onFacingSelect = jest.fn(async () => true);
+      await render(bar({ onFacingSelect }));
+
+      await choose('cam-back');
+
+      expect(onFacingSelect).toHaveBeenCalledWith('environment');
+      jest.mocked(media.readActiveCameraId).mockReturnValue('cam-back');
+      await openMenu();
+      expect(screen.getByTestId('camera-check-cam-back')).toBeTruthy();
+      expect(screen.queryByTestId('camera-check-cam-front')).toBe(null);
     });
 
     // La caméra arrière ne porte aucun effet : le segmenteur y cherche un buste
-    // qui n'existe pas, et le fond masquerait ce qu'on veut montrer.
-    it("retire l'effet en passant sur la caméra arrière", async () => {
-      jest.mocked(media.listCameras).mockResolvedValue([BACK_CAMERA]);
-      jest.spyOn(effects, 'republishEffectCamera').mockResolvedValue({} as never);
-      const onEffectSelect = jest.fn();
+    // qui n'existe pas, et le fond masquerait ce qu'on veut montrer. Le rendre
+    // au retour évite de refaire son choix, et il doit l'être AVANT que
+    // l'objectif ne s'ouvre.
+    it("retire l'effet à l'arrière, et le rend à l'avant avant d'ouvrir", async () => {
+      const onOpen = jest.fn(async () => true);
+      await render(<Meeting onOpen={onOpen} effectAtEntry={BLUR} />);
 
-      await render(bar({ effect: { kind: 'blur' }, onEffectSelect }));
-      await fireEvent.press(screen.getByTestId('camera-menu-btn'));
-      await waitFor(() => expect(screen.getByTestId('camera-option-cam-back')).toBeTruthy());
+      await choose('cam-back');
+      await choose('cam-front');
 
-      await fireEvent.press(screen.getByTestId('camera-option-cam-back'));
-
-      await waitFor(() => expect(onEffectSelect).toHaveBeenCalledWith({ kind: 'none' }));
+      expect(onOpen.mock.calls).toEqual([
+        ['environment', NONE],
+        ['user', BLUR],
+      ]);
     });
 
-    // L'autre moitié, et c'est celle qui compte à l'usage : sans elle, chaque
-    // aller-retour d'objectif ferait refaire le choix de fond.
-    it("rend l'effet en revenant sur la caméra avant", async () => {
-      jest.mocked(media.listCameras).mockResolvedValue([BACK_CAMERA, FRONT_CAMERA]);
-      jest.spyOn(effects, 'republishEffectCamera').mockResolvedValue({} as never);
-      const onEffectSelect = jest.fn();
+    // Un flou retiré à l'avant ne doit pas revenir d'un aller-retour plus tôt.
+    it("rend le DERNIER choix de l'avant, « aucun » compris", async () => {
+      const onOpen = jest.fn(async () => true);
+      await render(<Meeting onOpen={onOpen} effectAtEntry={BLUR} />);
+      await choose('cam-back');
+      await choose('cam-front');
+      await openMenu();
+      await fireEvent.press(screen.getByTestId('camera-sheet-effects-none'));
 
-      await render(bar({ effect: { kind: 'blur' }, onEffectSelect }));
-      await fireEvent.press(screen.getByTestId('camera-menu-btn'));
-      await waitFor(() => expect(screen.getByTestId('camera-option-cam-back')).toBeTruthy());
-      await fireEvent.press(screen.getByTestId('camera-option-cam-back'));
-      await waitFor(() => expect(onEffectSelect).toHaveBeenCalledWith({ kind: 'none' }));
+      await choose('cam-back');
+      await choose('cam-front');
 
-      await fireEvent.press(screen.getByTestId('camera-menu-btn'));
-      await waitFor(() => expect(screen.getByTestId('camera-option-cam-front')).toBeTruthy());
-      await fireEvent.press(screen.getByTestId('camera-option-cam-front'));
-
-      await waitFor(() => expect(onEffectSelect).toHaveBeenCalledWith({ kind: 'blur' }));
+      expect(onOpen).toHaveBeenLastCalledWith('user', NONE);
     });
 
-    it("garde le chemin ordinaire quand aucun effet n'est actif", async () => {
-      jest.mocked(media.listCameras).mockResolvedValue([BACK_CAMERA]);
-      const republish = jest.spyOn(effects, 'republishEffectCamera');
-      const select = jest.mocked(media.selectCamera);
-      select.mockClear();
+    it("garde l'effet quand on rouvre la même face", async () => {
+      const onEffectSelect = jest.fn();
+      await render(bar({ effect: BLUR, onEffectSelect }));
 
-      await render(bar({ effect: null }));
-      await fireEvent.press(screen.getByTestId('camera-menu-btn'));
-      await waitFor(() => expect(screen.getByTestId('camera-option-cam-back')).toBeTruthy());
+      await choose('cam-front');
 
-      await fireEvent.press(screen.getByTestId('camera-option-cam-back'));
+      expect(onEffectSelect).not.toHaveBeenCalled();
+    });
 
-      expect(select).toHaveBeenCalled();
-      expect(republish).not.toHaveBeenCalled();
+    // Sans cela, rallumer la caméra montrerait la pièce : l'objectif est resté
+    // à l'avant, mais son flou serait parti avec l'essai.
+    it("rend l'effet quand l'objectif ne s'ouvre pas", async () => {
+      const onEffectSelect = jest.fn();
+      const onFacingSelect = jest.fn(async () => false);
+      await render(bar({ effect: BLUR, onEffectSelect, onFacingSelect }));
+
+      await choose('cam-back');
+
+      await waitFor(() => expect(onEffectSelect).toHaveBeenLastCalledWith(BLUR));
+    });
+
+    it("ne touche à aucun effet là où il n'y en a pas", async () => {
+      const onEffectSelect = jest.fn();
+      const onFacingSelect = jest.fn(async () => false);
+      await render(bar({ effect: null, onEffectSelect, onFacingSelect }));
+
+      await choose('cam-back');
+
+      await waitFor(() => expect(onFacingSelect).toHaveBeenCalledWith('environment'));
+      expect(onEffectSelect).not.toHaveBeenCalled();
+    });
+
+    // LiveKit garde la dernière caméra OUVERTE, pas celle qui s'allumera.
+    it('coche la caméra retenue quand elle est coupée', async () => {
+      jest.mocked(media.readActiveCameraId).mockReturnValue('cam-front');
+      await render(bar({ cameraOn: false, facing: 'environment' }));
+
+      await openMenu();
+
+      expect(screen.getByTestId('camera-check-cam-back')).toBeTruthy();
+      expect(screen.queryByTestId('camera-check-cam-front')).toBe(null);
+    });
+
+    // Sans face, republier filmerait dans une direction inventée.
+    it.each([
+      ['réussit', () => Promise.resolve(true), null],
+      ['retombe ailleurs', () => Promise.resolve(false), 'call.deviceSwitchFailed'],
+      ['échoue', () => Promise.reject(new Error('non')), 'call.deviceSwitchFailed'],
+    ] as const)('laisse LiveKit ouvrir une caméra sans face, et %s', async (_l, answer, key) => {
+      jest.mocked(media.selectCamera).mockImplementation(answer);
+      const onNotice = jest.fn();
+      const onFacingSelect = jest.fn(async () => true);
+      await render(bar({ onNotice, onFacingSelect }));
+
+      await choose('cam-usb');
+
+      expect(media.selectCamera).toHaveBeenCalledWith(ROOM, 'cam-usb');
+      await waitFor(() => expect(onNotice).toHaveBeenLastCalledWith(key));
+      expect(onFacingSelect).not.toHaveBeenCalled();
     });
   });
 });

@@ -7,19 +7,11 @@ import { IconButton } from 'react-native-paper';
 
 import type { CameraChoice } from 'src/call/devices';
 import type { RaisedHand } from 'src/call/hands';
-import {
-  listCameras,
-  readActiveCameraId,
-  selectCamera,
-  setCameraEnabled,
-  setMicrophoneEnabled,
-  type FacingMode,
-} from 'src/call/media';
+import { listCameras, readActiveCameraId, selectCamera, type FacingMode } from 'src/call/media';
 import type { ReactionKey } from 'src/call/reactions';
 import { AudioOutputSheet } from 'src/screens/room/audioOutputControl';
 import { useAudioOutput } from 'src/screens/room/useAudioOutput';
 import type { BackgroundEffect } from 'src/call/backgroundEffect';
-import { applyEffect, republishEffectCamera } from 'src/call/backgroundEffect';
 import { CameraMenu } from 'src/screens/room/cameraMenu';
 import { HAND_SIGNAL_TEXT } from 'src/screens/room/handBanner';
 import { ReactionRow } from 'src/screens/room/reactionRow';
@@ -85,17 +77,16 @@ export type CallControlBarProps = {
   // construit dans son constructeur et `getRoom()` rend toujours la même.
   readonly room: Room;
 
-  // Les choix faits au pré-écran, lus une seule fois — au montage de cette
-  // barre, donc à l'entrée en séance. Ils SEMENT l'état, ils ne le pilotent
-  // pas : ensuite ce sont les deux bascules qui en décident, et rien d'autre
-  // sur l'écran ne les relit.
-  readonly defaultMicOn: boolean;
-  readonly defaultCameraOn: boolean;
-
-  // La face de la caméra retenue, remontée à l'écran : lui seul la passe à
-  // `useCallLayout`, qui en tire le miroir de sa propre vignette. `'unknown'`
-  // ne remonte jamais — voir `handleSelectCamera`.
-  readonly onFacingChange: (facing: FacingMode) => void;
+  // Le micro et la caméra appartiennent à `useCallDevices` : la barre montre
+  // leur état et transmet les appuis.
+  readonly micOn: boolean;
+  readonly cameraOn: boolean;
+  readonly facing: FacingMode;
+  readonly onMicToggle: () => void;
+  readonly onCameraToggle: () => void;
+  // `false` quand l'objectif ne s'est pas ouvert. `'unknown'` ne remonte jamais,
+  // voir `handleSelectCamera`.
+  readonly onFacingSelect: (facing: FacingMode) => Promise<boolean>;
   // La seule chose que cette barre ait à dire à l'écran : le changement de
   // caméra a échoué, ou un essai suivant a effacé ce message. C'est un
   // sous-ensemble du `MessageKey` de `call.tsx`, redit ici plutôt qu'importé —
@@ -124,15 +115,15 @@ export type CallControlBarProps = {
 // seule à lire — la liste des caméras, celle en service, la liste des sorties
 // audio et celle qu'on a demandée. Aucun de ces quatre n'intéresse le reste de
 // l'écran, et les garder ici évite d'en faire descendre huit props de plus.
-//
-// La face de la caméra, elle, N'EST PAS de ce lot : `useCallLayout` en tire le
-// miroir de la vignette locale, donc elle remonte par `onFacingChange`.
 export function CallControlBar({
   hidden,
   room,
-  defaultMicOn,
-  defaultCameraOn,
-  onFacingChange,
+  micOn,
+  cameraOn,
+  facing,
+  onMicToggle,
+  onCameraToggle,
+  onFacingSelect,
   onNotice,
   handRaised,
   handBusy,
@@ -151,9 +142,6 @@ export function CallControlBar({
   // d'accueil. La racine de `call.tsx` ne peut pas le faire : sa
   // `KeyboardAvoidingView` écrase `paddingBottom`.
   const insets = useSafeAreaInsets();
-
-  const [micOn, setMicOn] = useState(defaultMicOn);
-  const [cameraOn, setCameraOn] = useState(defaultCameraOn);
 
   // Relus à chaque ouverture du menu, et à ce moment seulement : aucun
   // événement de changement de périphérique n'existe sur mobile.
@@ -179,7 +167,7 @@ export function CallControlBar({
   // Ce que la caméra AVANT portait avant qu'on passe à l'arrière. Gardé pour le
   // rendre au retour : refaire son choix à chaque aller-retour est le genre de
   // friction qu'on ne remarque qu'à l'usage.
-  const [frontEffect, setFrontEffect] = useState<BackgroundEffect | null>(null);
+  const [frontEffect, setFrontEffect] = useState<BackgroundEffect>({ kind: 'none' });
 
   // Une valeur, pas une lecture de `Platform` par le composant : c'est ce qui
   // permet à une spec de rendre les deux branches sans bouchonner la
@@ -193,20 +181,6 @@ export function CallControlBar({
   // Réabonné à chaque bascule de `manualOutput`, ce qui évite une `ref` : le
   // coût est un désabonnement par choix manuel, et le contrat de
   // `watchPreferredDevice` reste de relire à chaque notification.
-
-  const handleToggleMic = (): void => {
-    const next = !micOn;
-    setMicOn(next);
-    // L'icône revient où elle était si la commande échoue : elle ne doit jamais
-    // annoncer un micro coupé qui ne l'est pas.
-    setMicrophoneEnabled(room, next).catch(() => setMicOn(!next));
-  };
-
-  const handleToggleCamera = (): void => {
-    const next = !cameraOn;
-    setCameraOn(next);
-    setCameraEnabled(room, next).catch(() => setCameraOn(!next));
-  };
 
   // Deux lectures, un seul instant. `listCameras` peut rejeter : un message
   // d'erreur pour une liste que l'utilisateur vient tout juste de demander à
@@ -223,79 +197,45 @@ export function CallControlBar({
       .catch(() => setCameras([]));
   };
 
-  // Deux canaux d'échec, les deux traités : le booléen dit qu'Android est
-  // retombé sur son repli `facingMode`, le rejet dit que la contrainte a été
-  // refusée. L'état local n'avance que sur un vrai succès — même discipline que
-  // `handleToggleMic`, qui remet l'icône où elle était quand la commande
-  // échoue : l'interface ne doit jamais annoncer une caméra qui n'est pas celle
-  // qui filme.
-  //
-  // Caméra éteinte, le booléen vaut `true` sans rien prouver : c'est correct,
-  // la préférence est enregistrée et le prochain `setCameraEnabled(true)` la
-  // prendra. Rien à distinguer côté écran.
   const handleSelectCamera = (choice: CameraChoice): void => {
-    // **Avec un effet, on REPUBLIE plutôt que de changer d'objectif.**
-    //
-    // `selectCamera` passe par `switchActiveDevice`, qui remplace la piste par
-    // une piste que LiveKit fabrique — sans le décorateur de segmentation. Le
-    // propriétaire est passé en caméra arrière, est revenu à l'avant, et son
-    // fond avait disparu, sans possibilité d'en remettre un : `setEffect`
-    // pilotait un processeur dont plus aucune piste publiée ne dépendait.
-    //
-    // `'unknown'` retombe sur le chemin ordinaire : republier demande une face,
-    // et en inventer une filmerait dans la mauvaise direction.
-    // Capturée AVANT la promesse : le rétrécissement de type ne survit pas au
-    // passage dans la fermeture, et `'unknown'` y redeviendrait possible.
-    const facing = choice.facing;
-    if (effect !== null && facing !== 'unknown') {
-      // **La caméra ARRIÈRE ne porte aucun effet, et y revenir les rend.**
-      //
-      // Le segmenteur cherche un buste face à l'objectif : sur la caméra
-      // arrière il n'y en a pas, et le fond virtuel masquerait précisément ce
-      // qu'on veut montrer — un tableau, un document, une pièce. Le
-      // propriétaire l'a demandé après avoir vu son fond suivre l'objectif
-      // arrière.
-      //
-      // Le choix précédent est GARDÉ, pas oublié : le rendre au retour évite
-      // de le refaire, et c'est la moitié de la demande qui compte le plus.
-      const restored =
-        facing === 'environment' ? { kind: 'none' as const } : (frontEffect ?? effect);
-      if (facing === 'environment' && effect.kind !== 'none') setFrontEffect(effect);
-
-      applyEffect(restored);
-      republishEffectCamera(room, facing)
-        .then((track) => {
-          if (track === null) {
-            onNotice('call.deviceSwitchFailed');
-            return;
-          }
-          setActiveCameraId(choice.deviceId);
-          onFacingChange(facing);
-          onEffectSelect(restored);
-          onNotice(null);
-        })
+    const next = choice.facing;
+    if (next === 'unknown') {
+      // Ni face ni miroir définis : LiveKit change d'objectif lui-même, sans
+      // effet. Deux canaux d'échec, les deux traités : le booléen dit qu'Android
+      // est retombé sur son repli `facingMode`, le rejet que la contrainte a été
+      // refusée.
+      selectCamera(room, choice.deviceId)
+        .then((switched) => onNotice(switched ? null : 'call.deviceSwitchFailed'))
         .catch(() => onNotice('call.deviceSwitchFailed'));
       return;
     }
 
-    selectCamera(room, choice.deviceId)
-      .then((switched) => {
-        if (!switched) {
-          onNotice('call.deviceSwitchFailed');
-          return;
-        }
-        setActiveCameraId(choice.deviceId);
-        // `'unknown'` n'a pas de miroir défini : la face précédente reste en
-        // vigueur plutôt que de retourner l'image sur une valeur qui ne veut
-        // rien dire.
-        if (choice.facing !== 'unknown') onFacingChange(choice.facing);
-        onNotice(null);
-      })
-      .catch(() => onNotice('call.deviceSwitchFailed'));
+    // **La caméra ARRIÈRE ne porte aucun effet, et y revenir le rend.**
+    //
+    // Le segmenteur cherche un buste face à l'objectif : sur la caméra arrière
+    // il n'y en a pas, et le fond virtuel masquerait précisément ce qu'on veut
+    // montrer — un tableau, un document, une pièce. Rendu AVANT que l'objectif
+    // ne s'ouvre : aucune image nette ne doit partir d'une caméra floutée.
+    if (effect !== null && next !== facing) {
+      if (next === 'environment') setFrontEffect(effect);
+      onEffectSelect(next === 'environment' ? { kind: 'none' } : frontEffect);
+    }
+
+    void onFacingSelect(next).then((isOpen) => {
+      // Resté sur l'objectif d'avant, donc avec son effet : sans cela, rallumer
+      // la caméra montrerait la pièce.
+      if (!isOpen && effect !== null) onEffectSelect(effect);
+    });
   };
 
+  // Caméra coupée, LiveKit garde la dernière caméra ouverte : c'est la face
+  // retenue qui dit laquelle s'allumera.
+  const checkedCameraId = cameraOn
+    ? activeCameraId
+    : (cameras.find((camera) => camera.facing === facing)?.deviceId ?? null);
+
   // APRÈS les Hooks et APRÈS les gestionnaires : c'est tout l'intérêt de la
-  // prop. Les six états ci-dessus survivent au plein écran, seul le rendu
+  // prop. Les états ci-dessus survivent au plein écran, seul le rendu
   // disparaît.
   if (hidden) return null;
 
@@ -336,7 +276,7 @@ export function CallControlBar({
         rippleColor={BAR_RIPPLE_COLOR}
         style={[barStyles.button, micOn ? null : barStyles.danger]}
         hitSlop={BAR_HIT_SLOP}
-        onPress={handleToggleMic}
+        onPress={onMicToggle}
         accessibilityLabel={t('call.muted')}
       />
       {/* La paire caméra : la bascule et le chevron qui lui colle. */}
@@ -348,12 +288,12 @@ export function CallControlBar({
           rippleColor={BAR_RIPPLE_COLOR}
           style={[barStyles.button, cameraOn ? null : barStyles.danger]}
           hitSlop={BAR_HIT_SLOP}
-          onPress={handleToggleCamera}
+          onPress={onCameraToggle}
           accessibilityLabel={t('prejoin.cameraOff')}
         />
         <CameraMenu
           cameras={cameras}
-          activeDeviceId={activeCameraId}
+          activeDeviceId={checkedCameraId}
           onOpen={handleOpenCameraMenu}
           onSelect={handleSelectCamera}
           effect={effect}
