@@ -19,6 +19,7 @@ import * as audioRoute from 'src/call/audioRoute';
 import { CHAT_TOPIC } from 'src/call/chat';
 import type { CameraChoice } from 'src/call/devices';
 import * as effects from 'src/call/backgroundEffect';
+import * as camera from 'src/call/camera';
 import * as media from 'src/call/media';
 import type { AccessLevel, CallState, RoomAccess } from 'src/call/types';
 import { deferToCurrentMeeting } from 'src/navigation/currentMeeting';
@@ -549,7 +550,8 @@ beforeEach(() => {
   pending.clearPendingAccess();
   pending.stashRoomAccess('reunion', GRANTED);
   jest.spyOn(media, 'setMicrophoneEnabled').mockResolvedValue();
-  jest.spyOn(media, 'setCameraEnabled').mockResolvedValue();
+  jest.spyOn(camera, 'turnCameraOn').mockResolvedValue();
+  jest.spyOn(camera, 'turnCameraOff').mockResolvedValue();
   jest.spyOn(media, 'listCameras').mockResolvedValue([]);
   jest.spyOn(media, 'readActiveCameraId').mockReturnValue(null);
   jest.spyOn(media, 'selectCamera').mockResolvedValue(true);
@@ -718,91 +720,47 @@ describe('CallScreen', () => {
 
       await renderCall();
 
-      await waitFor(() => expect(media.setCameraEnabled).toHaveBeenCalledWith(mockRoom, on));
-      expect(media.setCameraEnabled).not.toHaveBeenCalledWith(mockRoom, !on);
+      // Le micro part au même instant : le voir demandé dit que la caméra l'aurait
+      // été aussi.
+      await waitFor(() => expect(media.setMicrophoneEnabled).toHaveBeenCalled());
+      expect(jest.mocked(camera.turnCameraOn).mock.calls).toEqual(on ? [[mockRoom, 'user']] : []);
       expect(screen.getByTestId('camera-toggle-container')).toHaveStyle({
         backgroundColor: on ? BAR_SURFACE_COLOR : DANGER,
       });
     });
   });
 
-  // Les DEUX polarités de la même conditionnelle, et il les faut toutes les
-  // deux : sans module natif — le cas de Jest par défaut, et celui d'iOS —
-  // `areEffectsSupported()` est faux, donc un test unique aurait laissé la
-  // branche à effet totalement inobservée. C'est exactement ce qui s'est
-  // passé : le défaut a vécu jusqu'à ce que le propriétaire choisisse un fond
-  // au pré-join et le voie disparaître en entrant.
-  describe("la caméra publiée à l'entrée", () => {
-    it('passe par la piste à EFFET quand la plateforme la porte', async () => {
-      jest.spyOn(effects, 'areEffectsSupported').mockReturnValue(true);
-      // Une piste NON nulle : `null` veut désormais dire « pas publiée », et
-      // fait donc retomber sur le chemin ordinaire — c'est le repli, pas le
-      // cas nominal.
-      const publish = jest.spyOn(effects, 'publishEffectCamera').mockResolvedValue({} as never);
+  // La connexion est établie : une caméra qui manque n'est pas une réunion
+  // manquée.
+  it("entre en réunion même quand la caméra ne s'ouvre pas, et le dit", async () => {
+    jest.mocked(camera.turnCameraOn).mockRejectedValue(new Error('camera access denied'));
 
-      await renderCall();
+    await renderCall();
 
-      await waitFor(() => expect(publish).toHaveBeenCalledWith(mockRoom));
-      // Et SURTOUT pas l'autre : `setCameraEnabled` demande à LiveKit sa propre
-      // piste, par `getUserMedia`, où le décorateur de segmentation n'est pas.
-      // Appeler les deux publierait deux caméras.
-      expect(media.setCameraEnabled).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(screen.getByTestId('call-notice')).toHaveTextContent('call.cameraUnavailable'),
+    );
+    expect(screen.queryByTestId('call-error')).toBe(null);
+    expect(screen.getByTestId('camera-toggle-container')).toHaveStyle({
+      backgroundColor: tokens.color.danger,
     });
+  });
 
-    // Le repli, et c'est le test qui compte le plus des trois : sans lui, un
-    // module natif qui jette emporte TOUTE la vidéo, pour une séance dont la
-    // connexion est parfaitement établie. Perdre un fond est un désagrément ;
-    // perdre la caméra est une panne.
-    it('publie la caméra ordinaire quand la piste à effet échoue', async () => {
-      jest.spyOn(effects, 'areEffectsSupported').mockReturnValue(true);
-      jest
-        .spyOn(effects, 'publishEffectCamera')
-        .mockRejectedValue(new Error('module natif absent'));
+  // L'écran repartait de « Aucun » sous une image floutée au pré-join, et un
+  // aller-retour d'objectif retirait alors ce flou pour de bon.
+  it("montre l'effet choisi avant d'entrer", async () => {
+    jest.spyOn(effects, 'areEffectsSupported').mockReturnValue(true);
+    jest.spyOn(effects, 'readEffect').mockReturnValue({ kind: 'blur' });
 
-      await renderCall();
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('camera-menu-btn')).toBeTruthy());
+    await settleMenus();
+    await fireEvent.press(screen.getByTestId('camera-menu-btn'));
 
-      await waitFor(() => expect(media.setCameraEnabled).toHaveBeenCalledWith(mockRoom, true));
-      // Et surtout PAS d'écran d'erreur : la séance est ouverte.
-      expect(screen.queryByTestId('call-error')).toBe(null);
-    });
-
-    // L'autre forme d'échec : la piste rend `null` plutôt que de jeter. Les
-    // deux arrivent — `publishEffectCamera` rend `null` quand le module est
-    // absent, et jette quand il est présent mais refuse.
-    it('publie la caméra ordinaire quand la piste à effet rend null', async () => {
-      jest.spyOn(effects, 'areEffectsSupported').mockReturnValue(true);
-      jest.spyOn(effects, 'publishEffectCamera').mockResolvedValue(null);
-
-      await renderCall();
-
-      await waitFor(() => expect(media.setCameraEnabled).toHaveBeenCalledWith(mockRoom, true));
-    });
-
-    // La polarité fausse de la même garde, par la voie que la séance ne
-    // connaissait pas : aucun paramètre, et les Réglages coupent la caméra.
-    // Publier la piste à effet ici allumerait une caméra que la personne a
-    // demandé d'éteindre.
-    it("ne publie AUCUNE piste à effet quand l'entrée veut la caméra coupée", async () => {
-      jest.spyOn(effects, 'areEffectsSupported').mockReturnValue(true);
-      const publish = jest.spyOn(effects, 'publishEffectCamera').mockResolvedValue({} as never);
-      mockParams = { slug: 'reunion', mic: '1' };
-      writePreference('cameraOffOnJoin', true);
-
-      await renderCall();
-
-      await waitFor(() => expect(media.setCameraEnabled).toHaveBeenCalledWith(mockRoom, false));
-      expect(publish).not.toHaveBeenCalled();
-    });
-
-    it('retombe sur le chemin ordinaire sans module natif', async () => {
-      jest.spyOn(effects, 'areEffectsSupported').mockReturnValue(false);
-      const publish = jest.spyOn(effects, 'publishEffectCamera');
-
-      await renderCall();
-
-      await waitFor(() => expect(media.setCameraEnabled).toHaveBeenCalledWith(mockRoom, true));
-      expect(publish).not.toHaveBeenCalled();
-    });
+    await waitFor(() => expect(screen.getByTestId('camera-sheet-effects-blur')).toBeTruthy());
+    const active = { backgroundColor: tokens.color.brandStrong };
+    expect(screen.getByTestId('camera-sheet-effects-blur')).toHaveStyle(active);
+    expect(screen.getByTestId('camera-sheet-effects-none')).not.toHaveStyle(active);
   });
 
   it("coupe réellement le micro, et ne fait pas que changer l'icône", async () => {
@@ -1759,11 +1717,10 @@ describe('CallScreen, choix de la caméra', () => {
     expect(media.readActiveCameraId).toHaveBeenCalledWith(mockRoom);
   });
 
-  it('demande la caméra pressée, jamais la première de la liste', async () => {
+  it('ouvre la caméra pressée, jamais la première de la liste', async () => {
     // Deux caméras, jamais une seule, et la seconde visée : avec une seule,
-    // « transmet le deviceId reçu » et « envoie toujours le même » seraient
-    // indiscernables. `cam-back` ne ressemble ni à `r-1` (le salon) ni à `me`
-    // (l'identité LiveKit locale).
+    // « transmet la face reçue » et « envoie toujours la même » seraient
+    // indiscernables.
     jest.spyOn(media, 'listCameras').mockResolvedValue([FRONT_CAMERA, BACK_CAMERA]);
 
     await renderCall();
@@ -1774,7 +1731,9 @@ describe('CallScreen, choix de la caméra', () => {
 
     await fireEvent.press(screen.getByTestId('camera-option-cam-back'));
 
-    await waitFor(() => expect(media.selectCamera).toHaveBeenCalledWith(mockRoom, 'cam-back'));
+    await waitFor(() =>
+      expect(camera.turnCameraOn).toHaveBeenLastCalledWith(mockRoom, 'environment'),
+    );
   });
 
   it('coche la caméra que le SDK dit en service, pas la première de la liste', async () => {
@@ -1849,69 +1808,24 @@ describe('CallScreen, choix de la caméra', () => {
     expect(jest.mocked(VideoTrack).mock.lastCall?.[0].mirror).toBe(true);
   });
 
-  it('annonce le repli silencieux quand le SDK rend false', async () => {
-    // Sur Android, un `deviceId` invalide retombe sur le `facingMode` sans
-    // rien dire : sans ce message, l'appui semble n'avoir servi à rien.
-    jest.spyOn(media, 'listCameras').mockResolvedValue([FRONT_CAMERA, BACK_CAMERA]);
-    jest.spyOn(media, 'selectCamera').mockResolvedValue(false);
-
-    await renderCall();
-    await waitFor(() => expect(screen.getByTestId('camera-menu-btn')).toBeTruthy());
-    await settleMenus();
-    await fireEvent.press(screen.getByTestId('camera-menu-btn'));
-    await waitFor(() => expect(screen.getByTestId('camera-option-cam-back')).toBeTruthy());
-
-    await fireEvent.press(screen.getByTestId('camera-option-cam-back'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('call-notice')).toHaveTextContent('call.deviceSwitchFailed');
-    });
-  });
-
-  it('annonce aussi le rejet, qui est le second canal', async () => {
-    // `switchActiveDevice` jette si `setDeviceId` jette. Un `.catch()` seul ne
-    // verrait pas le premier canal ; ne lire que le booléen ne verrait pas
-    // celui-ci.
-    jest.spyOn(media, 'listCameras').mockResolvedValue([FRONT_CAMERA, BACK_CAMERA]);
-    jest.spyOn(media, 'selectCamera').mockRejectedValue(new Error('contrainte impossible'));
-
-    await renderCall();
-    await waitFor(() => expect(screen.getByTestId('camera-menu-btn')).toBeTruthy());
-    await settleMenus();
-    await fireEvent.press(screen.getByTestId('camera-menu-btn'));
-    await waitFor(() => expect(screen.getByTestId('camera-option-cam-back')).toBeTruthy());
-
-    await fireEvent.press(screen.getByTestId('camera-option-cam-back'));
-
-    await waitFor(() => {
-      expect(screen.getByTestId('call-notice')).toHaveTextContent('call.deviceSwitchFailed');
-    });
-  });
-
-  it("efface le message quand l'essai suivant réussit", async () => {
+  it("annonce une caméra qui ne s'ouvre pas, et l'efface quand l'essai suivant réussit", async () => {
     // Même règle que les actions de modération : un succès efface l'échec
-    // précédent. Sans ce test, remplacer `setNotice(null)` par un no-op
-    // laisserait les précédents verts.
+    // précédent. L'échec coupe la caméra, donc l'essai suivant est l'appui qui
+    // la rallume.
     jest.spyOn(media, 'listCameras').mockResolvedValue([FRONT_CAMERA, BACK_CAMERA]);
-    const select = jest.spyOn(media, 'selectCamera');
-    select.mockResolvedValueOnce(false);
-
     await renderCall();
-    await waitFor(() => expect(screen.getByTestId('camera-menu-btn')).toBeTruthy());
+    await waitFor(() => expect(camera.turnCameraOn).toHaveBeenCalledTimes(1));
+    jest.mocked(camera.turnCameraOn).mockRejectedValueOnce(new Error('occupée'));
     await settleMenus();
     await fireEvent.press(screen.getByTestId('camera-menu-btn'));
     await waitFor(() => expect(screen.getByTestId('camera-option-cam-back')).toBeTruthy());
+
     await fireEvent.press(screen.getByTestId('camera-option-cam-back'));
-    await waitFor(() => {
-      expect(screen.getByTestId('call-notice')).toHaveTextContent('call.deviceSwitchFailed');
-    });
+    await waitFor(() =>
+      expect(screen.getByTestId('call-notice')).toHaveTextContent('call.cameraUnavailable'),
+    );
 
-    select.mockResolvedValueOnce(true);
-    await settleMenus();
-    await fireEvent.press(screen.getByTestId('camera-menu-btn'));
-    await waitFor(() => expect(screen.getByTestId('camera-option-cam-front')).toBeTruthy());
-    await fireEvent.press(screen.getByTestId('camera-option-cam-front'));
-
+    await fireEvent.press(screen.getByTestId('camera-toggle'));
     await waitFor(() => expect(screen.queryByTestId('call-notice')).toBeNull());
   });
 

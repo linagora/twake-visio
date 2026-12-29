@@ -3,8 +3,10 @@ import { permissions } from '@livekit/react-native-webrtc';
 import { Track, type Room } from 'livekit-client';
 
 import {
+  applyEffect,
   createEffectCameraTrack,
   publishEffectCamera,
+  readEffect,
   useEffectCameraPreview,
 } from 'src/call/backgroundEffect';
 
@@ -13,16 +15,16 @@ import { FakeMediaStreamTrack } from '../../__mocks__/@livekit/react-native-webr
 // Le module natif est lu au CHARGEMENT de `backgroundEffect.ts` : son double doit
 // donc naître dans la fabrique, avant les imports.
 jest.mock('expo-modules-core', () => {
-  const native = { createCameraTrack: jest.fn() };
+  const native = { createCameraTrack: jest.fn(), setEffect: jest.fn() };
   return {
     ...jest.requireActual('expo-modules-core'),
     requireOptionalNativeModule: () => native,
   };
 });
 
-const { createCameraTrack } = (
+const { createCameraTrack, setEffect } = (
   jest.requireMock('expo-modules-core') as {
-    requireOptionalNativeModule: () => { createCameraTrack: jest.Mock };
+    requireOptionalNativeModule: () => { createCameraTrack: jest.Mock; setEffect: jest.Mock };
   }
 ).requireOptionalNativeModule();
 const request = permissions.request as unknown as jest.Mock;
@@ -37,7 +39,7 @@ describe('la caméra à effet', () => {
   // Android, l'aperçu restait donc noir : `SecurityException` dans le journal, et
   // aucune erreur en JavaScript.
   it("demande l'accès, puis ouvre la caméra", async () => {
-    await expect(createEffectCameraTrack()).resolves.toBeInstanceOf(FakeMediaStreamTrack);
+    await expect(createEffectCameraTrack('user')).resolves.toBeInstanceOf(FakeMediaStreamTrack);
 
     expect(request).toHaveBeenCalledWith({ name: 'camera' });
     expect(createCameraTrack).toHaveBeenCalledTimes(1);
@@ -46,7 +48,7 @@ describe('la caméra à effet', () => {
   it("n'ouvre rien quand l'accès est refusé", async () => {
     request.mockResolvedValue(false);
 
-    await expect(createEffectCameraTrack()).resolves.toBe(null);
+    await expect(createEffectCameraTrack('user')).resolves.toBe(null);
 
     expect(createCameraTrack).not.toHaveBeenCalled();
   });
@@ -58,10 +60,9 @@ describe('la caméra à effet', () => {
     beforeEach(() => publishTrack.mockReset());
 
     it('annonce sa source, sans quoi le serveur la refuse', async () => {
-      const track = await publishEffectCamera(room);
+      await expect(publishEffectCamera(room, 'user')).resolves.toBe(true);
 
-      expect(track).toBeInstanceOf(FakeMediaStreamTrack);
-      expect(publishTrack).toHaveBeenCalledWith(track, {
+      expect(publishTrack).toHaveBeenCalledWith(expect.any(FakeMediaStreamTrack), {
         simulcast: false,
         source: Track.Source.Camera,
       });
@@ -70,11 +71,22 @@ describe('la caméra à effet', () => {
     it("ne publie rien quand l'accès est refusé", async () => {
       request.mockResolvedValue(false);
 
-      await expect(publishEffectCamera(room)).resolves.toBe(null);
+      await expect(publishEffectCamera(room, 'user')).resolves.toBe(false);
 
       expect(publishTrack).not.toHaveBeenCalled();
     });
   });
+});
+
+// Le pré-join et la séance partent de là : l'un choisit, l'autre doit montrer le
+// même choix.
+it("retient l'effet en service", () => {
+  expect(readEffect()).toEqual({ kind: 'none' });
+
+  applyEffect({ kind: 'image', index: 3 });
+
+  expect(setEffect).toHaveBeenCalledWith('image', 3);
+  expect(readEffect()).toEqual({ kind: 'image', index: 3 });
 });
 
 describe('useEffectCameraPreview', () => {

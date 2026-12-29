@@ -1,11 +1,13 @@
 import { MediaStream, MediaStreamTrack, permissions } from '@livekit/react-native-webrtc';
-import { Track, type Room } from 'livekit-client';
+import { ConnectionState, Track, type Room } from 'livekit-client';
 import { requireOptionalNativeModule } from 'expo-modules-core';
 import { useEffect, useState } from 'react';
 
-// `'user'` ou `'environment'`, le vocabulaire de `getUserMedia` — celui que le
-// contrôleur natif attend, et non le `'front'`/`'back'` d'AndroidX.
-type FacingMode = 'user' | 'environment';
+import type { FacingMode } from 'src/call/media';
+
+const WIDTH = 640;
+const HEIGHT = 480;
+const FPS = 30;
 
 // Les effets d'arrière-plan : flou et fonds virtuels.
 //
@@ -51,6 +53,15 @@ export function backgroundCount(): number {
   return nativeModule?.backgroundCount() ?? 0;
 }
 
+// L'effet en service. Le processeur natif est unique et survit aux écrans : le
+// pré-join et la séance partent donc d'ici, sans quoi ils annonceraient « Aucun »
+// sous une image floue.
+let applied: BackgroundEffect = { kind: 'none' };
+
+export function readEffect(): BackgroundEffect {
+  return applied;
+}
+
 /**
  * Applique l'effet SANS toucher à la piste.
  *
@@ -61,11 +72,17 @@ export function backgroundCount(): number {
  */
 export function applyEffect(effect: BackgroundEffect): void {
   if (nativeModule === null) return;
+  applied = effect;
   nativeModule.setEffect(effect.kind, effect.kind === 'image' ? effect.index : 0);
 }
 
 /**
- * Crée la piste caméra qui porte l'effet, et la publie.
+ * Crée la piste caméra qui porte l'effet, et la publie. Rend `false` quand elle
+ * n'existe pas : natif absent, ou accès refusé. `src/call/camera.ts` est le seul
+ * à l'appeler.
+ *
+ * L'effet n'a pas à être redemandé : le processeur natif est unique et garde le
+ * dernier `setEffect`.
  *
  * `source: Track.Source.Camera` n'est PAS optionnel en pratique : sans lui le
  * serveur refuse la publication — `insufficient permissions` —, parce qu'une
@@ -73,51 +90,23 @@ export function applyEffect(effect: BackgroundEffect): void {
  * sources nommées. Mesuré à l'étape 3, pas déduit des types, où le champ est
  * marqué facultatif.
  */
-export async function publishEffectCamera(
-  room: Room,
-  width = 640,
-  height = 480,
-  fps = 30,
-  facingMode = 'user',
-): Promise<MediaStreamTrack | null> {
-  const track = await createEffectCameraTrack(width, height, fps, facingMode);
-  if (track === null) return null;
-  await room.localParticipant.publishTrack(track as never, {
-    simulcast: false,
-    source: Track.Source.Camera,
-  });
-  return track;
-}
-
-/**
- * Rechange d'objectif SANS perdre l'effet.
- *
- * **`switchActiveDevice` de LiveKit ne peut pas servir ici, et c'est mesuré :**
- * il remplace la piste publiée par une piste qu'il fabrique lui-même, où le
- * décorateur de segmentation n'est pas. Le propriétaire est passé en caméra
- * arrière, est revenu à l'avant, et son fond avait disparu — sans possibilité
- * d'en remettre un, puisque `setEffect` pilote un processeur dont plus aucune
- * piste publiée ne dépendait.
- *
- * On dépublie donc, et on republie une piste à effet sur le bon objectif. Le
- * fond, lui, n'a pas à être redemandé : le processeur natif est unique et garde
- * le dernier `setEffect`.
- *
- * `stopOnUnpublish` à `true` : sans lui la caméra précédente reste ACQUISE,
- * témoin allumé, et deux objectifs ouverts en même temps se disputent le
- * capteur sur certains appareils.
- */
-export async function republishEffectCamera(
-  room: Room,
-  facingMode: FacingMode,
-): Promise<MediaStreamTrack | null> {
-  if (nativeModule === null) return null;
-  const publication = room.localParticipant.getTrackPublication(Track.Source.Camera);
-  const published = publication?.track;
-  if (published !== undefined && published !== null) {
-    await room.localParticipant.unpublishTrack(published, true);
+export async function publishEffectCamera(room: Room, facing: FacingMode): Promise<boolean> {
+  const track = await createEffectCameraTrack(facing);
+  if (track === null) return false;
+  try {
+    // Quitter pendant que l'objectif s'ouvre : LiveKit attendrait la connexion
+    // quinze secondes avant de rendre la piste, caméra allumée.
+    if (room.state === ConnectionState.Disconnected) throw new Error('meeting left');
+    await room.localParticipant.publishTrack(track as never, {
+      simulcast: false,
+      source: Track.Source.Camera,
+    });
+  } catch (error) {
+    // Personne d'autre ne connaît cette piste.
+    track.stop();
+    throw error;
   }
-  return publishEffectCamera(room, 640, 480, 30, facingMode);
+  return true;
 }
 
 /**
@@ -170,7 +159,7 @@ export function useEffectCameraPreview(enabled: boolean, onUnavailable: () => vo
     let cancelled = false;
     let acquired: { stop: () => void } | null = null;
 
-    createEffectCameraTrack()
+    createEffectCameraTrack('user')
       .then((track) => {
         if (track === null) {
           if (!cancelled) onUnavailable();
@@ -205,17 +194,14 @@ export function useEffectCameraPreview(enabled: boolean, onUnavailable: () => vo
  * sans autorisation une piste qui ne filme jamais, donc un rectangle noir.
  */
 export async function createEffectCameraTrack(
-  width = 640,
-  height = 480,
-  fps = 30,
-  facingMode = 'user',
+  facing: FacingMode,
 ): Promise<MediaStreamTrack | null> {
   if (nativeModule === null) return null;
   if (!(await permissions.request({ name: 'camera' }))) return null;
-  const descriptor = await nativeModule.createCameraTrack(width, height, fps, facingMode);
+  const descriptor = await nativeModule.createCameraTrack(WIDTH, HEIGHT, FPS, facing);
   return new MediaStreamTrack({
     ...descriptor,
     constraints: {},
-    settings: { deviceId: descriptor.deviceId, frameRate: fps, height, width },
+    settings: { deviceId: descriptor.deviceId, frameRate: FPS, height: HEIGHT, width: WIDTH },
   });
 }

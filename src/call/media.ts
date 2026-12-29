@@ -3,14 +3,12 @@ import type { Room } from 'livekit-client';
 
 import { readCameras, type CameraChoice } from 'src/call/devices';
 
+// Le vocabulaire de `getUserMedia`, celui que le contrôleur natif attend, et non
+// le `'front'`/`'back'` d'AndroidX.
 export type FacingMode = 'user' | 'environment';
 
 export async function setMicrophoneEnabled(room: Room, enabled: boolean): Promise<void> {
   await room.localParticipant.setMicrophoneEnabled(enabled);
-}
-
-export async function setCameraEnabled(room: Room, enabled: boolean): Promise<void> {
-  await room.localParticipant.setCameraEnabled(enabled);
 }
 
 // Passe par `mediaDevices.enumerateDevices()`, jamais par

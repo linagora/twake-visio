@@ -316,7 +316,7 @@ appareil le 2026-08-02 ; le détail est dans
 | le signal                                           | ce qu'il a l'air de dire             | ce qu'il dit vraiment                                                                                                                                      |
 | --------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `mediaStreamTrack.readyState` / `muted` / `enabled` | la capture est vivante               | **rien** : les trois gardent leurs valeurs saines APRÈS qu'une autre application a évincé le client caméra. Toute garde de reprise bâtie dessus est inerte |
-| `setCameraEnabled(room, true)`                      | rallume la caméra                    | un simple `unmute()` tant qu'une publication existe. Seul `restartTrack()` repasse par `getUserMedia`                                                      |
+| `setCameraEnabled(true)`, `restartTrack()`          | rallume la caméra                    | LiveKit ouvre SA caméra, **sans l'effet d'arrière-plan** : le flou part en silence. Un seul chemin, `src/call/camera.ts`                                   |
 | `LocalTrack.handleAppVisibilityChanged()`           | LiveKit reprend la capture au retour | du **code mort** en React Native : `addAppVisibilityListener()` le câble sur `document.visibilitychange`, sous une garde `isWeb()`                         |
 | `addOnCommunicationDeviceChangedListener`           | un appareil a été branché            | un changement de **route**, et rien d'autre. Pour un branchement, c'est `registerAudioDeviceCallback`                                                      |
 | tout `AppState` autre que `'active'`                | l'application est partie             | `'inactive'` n'est émis **que par iOS**, pour des interactions passagères qui ne retirent aucune capture                                                   |
@@ -374,7 +374,7 @@ Trois conséquences, toutes constatées :
 | ce qu'on lit dans `dumpsys media.camera`                            | ce que c'est                                                      |
 | ------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | `DISCONNECT … (PID 0)`                                              | le **système** retire — arrière-plan sans service de premier plan |
-| `DISCONNECT … (PID <le nôtre>)`                                     | **nous** relâchons — départ de séance, ou un `restartTrack()`     |
+| `DISCONNECT … (PID <le nôtre>)`                                     | **nous** relâchons — caméra coupée, départ, ou reprise au retour  |
 | `DISCONNECT … (le nôtre)` puis un `CONNECT` d'une autre application | une autre application **évince**                                  |
 
 Confondre les deux premiers a failli faire conclure qu'un service de premier plan tout neuf

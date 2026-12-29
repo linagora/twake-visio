@@ -5,7 +5,6 @@ import {
   listCameras,
   readActiveCameraId,
   selectCamera,
-  setCameraEnabled,
   setMicrophoneEnabled,
 } from 'src/call/media';
 
@@ -20,34 +19,18 @@ jest.mock('livekit-client', () => ({
 }));
 
 const mockSetMicrophoneEnabled = jest.fn();
-const mockSetCameraEnabled = jest.fn();
-const mockRestartTrack = jest.fn();
 const mockSwitchActiveDevice = jest.fn();
 const mockGetActiveDevice = jest.fn();
 const mockGetLocalDevices = jest.fn();
 
-type Publications = Record<string, { videoTrack?: { restartTrack: jest.Mock } }>;
-
-function fakeRoom(publications: Publications): Room {
-  return {
-    localParticipant: {
-      setMicrophoneEnabled: mockSetMicrophoneEnabled,
-      setCameraEnabled: mockSetCameraEnabled,
-      getTrackPublication: (source: string) => publications[source],
-    },
-    switchActiveDevice: mockSwitchActiveDevice,
-    getActiveDevice: mockGetActiveDevice,
-  } as unknown as Room;
-}
-
-function roomWithCamera(): Room {
-  return fakeRoom({ camera: { videoTrack: { restartTrack: mockRestartTrack } } });
-}
+const ROOM = {
+  localParticipant: { setMicrophoneEnabled: mockSetMicrophoneEnabled },
+  switchActiveDevice: mockSwitchActiveDevice,
+  getActiveDevice: mockGetActiveDevice,
+} as unknown as Room;
 
 beforeEach(() => {
   mockSetMicrophoneEnabled.mockReset().mockResolvedValue(undefined);
-  mockSetCameraEnabled.mockReset().mockResolvedValue(undefined);
-  mockRestartTrack.mockReset().mockResolvedValue(undefined);
   mockSwitchActiveDevice.mockReset().mockResolvedValue(true);
   mockGetActiveDevice.mockReset().mockReturnValue(undefined);
   mockGetLocalDevices.mockReset();
@@ -56,15 +39,8 @@ beforeEach(() => {
 
 describe('setMicrophoneEnabled', () => {
   it("transmet l'activation au participant local", async () => {
-    await setMicrophoneEnabled(roomWithCamera(), false);
+    await setMicrophoneEnabled(ROOM, false);
     expect(mockSetMicrophoneEnabled).toHaveBeenCalledWith(false);
-  });
-});
-
-describe('setCameraEnabled', () => {
-  it("transmet l'activation au participant local", async () => {
-    await setCameraEnabled(roomWithCamera(), true);
-    expect(mockSetCameraEnabled).toHaveBeenCalledWith(true);
   });
 });
 
@@ -104,8 +80,8 @@ describe('selectCamera', () => {
   it('vise videoinput et le deviceId reçu, jamais le premier venu', async () => {
     // Deux appels distincts, et le second vérifié : un appel qui enverrait
     // toujours le même identifiant passerait un test à une seule valeur.
-    await selectCamera(fakeRoom({}), 'cam-front');
-    await selectCamera(fakeRoom({}), 'cam-back');
+    await selectCamera(ROOM, 'cam-front');
+    await selectCamera(ROOM, 'cam-back');
 
     expect(mockSwitchActiveDevice).toHaveBeenNthCalledWith(1, 'videoinput', 'cam-front');
     expect(mockSwitchActiveDevice).toHaveBeenNthCalledWith(2, 'videoinput', 'cam-back');
@@ -117,13 +93,13 @@ describe('selectCamera', () => {
     // booléen par `true` supprimerait le seul signal qui existe.
     mockSwitchActiveDevice.mockResolvedValue(false);
 
-    await expect(selectCamera(fakeRoom({}), 'cam-back')).resolves.toBe(false);
+    await expect(selectCamera(ROOM, 'cam-back')).resolves.toBe(false);
   });
 
   it('rend true quand le SDK confirme', async () => {
     mockSwitchActiveDevice.mockResolvedValue(true);
 
-    await expect(selectCamera(fakeRoom({}), 'cam-back')).resolves.toBe(true);
+    await expect(selectCamera(ROOM, 'cam-back')).resolves.toBe(true);
   });
 
   it('laisse remonter le rejet, qui est le second canal', async () => {
@@ -132,7 +108,7 @@ describe('selectCamera', () => {
     // pas le premier canal ; avaler le rejet ici masquerait le second.
     mockSwitchActiveDevice.mockRejectedValue(new Error('contrainte impossible'));
 
-    await expect(selectCamera(fakeRoom({}), 'cam-back')).rejects.toThrow('contrainte impossible');
+    await expect(selectCamera(ROOM, 'cam-back')).rejects.toThrow('contrainte impossible');
   });
 });
 
@@ -140,7 +116,7 @@ describe('readActiveCameraId', () => {
   it('rend la caméra réellement en service', () => {
     mockGetActiveDevice.mockReturnValue('cam-back');
 
-    expect(readActiveCameraId(fakeRoom({}))).toBe('cam-back');
+    expect(readActiveCameraId(ROOM)).toBe('cam-back');
     expect(mockGetActiveDevice).toHaveBeenCalledWith('videoinput');
   });
 
@@ -149,6 +125,6 @@ describe('readActiveCameraId', () => {
     // `string | null`. La conversion se fait ici, une fois.
     mockGetActiveDevice.mockReturnValue(undefined);
 
-    expect(readActiveCameraId(fakeRoom({}))).toBe(null);
+    expect(readActiveCameraId(ROOM)).toBe(null);
   });
 });
