@@ -16,6 +16,7 @@
   "room.accessPublic": "Jeder mit dem Link kann ohne Genehmigung beitreten",
   "room.accessTrusted": "Nur authentifizierte Personen treten direkt bei",
   "room.accessRestricted": "Nur ausdrücklich eingeladene Personen können beitreten",
+  "room.accessOthersWait": "Alle anderen warten, bis ein Organisator in der Besprechung sie zulässt",
   "room.coOwners": "Mitorganisatoren",
   "room.coOwnerSearch": "Nach E-Mail suchen",
   "room.createFailed": "Die Besprechung konnte nicht erstellt werden",

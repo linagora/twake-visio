@@ -275,7 +275,7 @@ export function CreateRoomScreen(): React.ReactElement {
 
           {accessLevel !== 'public' ? (
             <HelperText type="info" testID="moderator-warning" visible>
-              {t('lobby.noModerator')}
+              {t('room.accessOthersWait')}
             </HelperText>
           ) : null}
         </View>
