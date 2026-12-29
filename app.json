@@ -29,7 +29,14 @@
           "supportedLocales": ["en", "fr", "es", "it", "de", "vi", "ru"]
         }
       ],
-      "@livekit/react-native-expo-plugin",
+      [
+        "@livekit/react-native-expo-plugin",
+        {
+          "ios": {
+            "enableMultitaskingCameraAccess": true
+          }
+        }
+      ],
       [
         "expo-build-properties",
         {
@@ -93,6 +100,7 @@
     },
     "ios": {
       "bundleIdentifier": "com.linagora.twakevisio",
+      "supportsTablet": true,
       "config": {
         "usesNonExemptEncryption": false
       },
