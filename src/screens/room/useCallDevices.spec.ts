@@ -1,5 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { ConnectionState, type Room } from 'livekit-client';
+import { ConnectionState, RoomEvent, Track, type Room } from 'livekit-client';
 import { AppState, type AppStateStatus } from 'react-native';
 
 import * as callService from 'src/call/callService';
@@ -7,9 +7,20 @@ import * as camera from 'src/call/camera';
 import * as microphone from 'src/call/microphone';
 import { useCallDevices, type CallDevices } from 'src/screens/room/useCallDevices';
 
+type Listener = (...args: readonly unknown[]) => void;
+
+let listeners: readonly (readonly [string, Listener])[] = [];
 const ROOM = {
   state: ConnectionState.Connected,
   localParticipant: { getTrackPublication: () => undefined },
+  on(event: string, listener: Listener): unknown {
+    listeners = [...listeners, [event, listener]];
+    return this;
+  },
+  off(event: string, listener: Listener): unknown {
+    listeners = listeners.filter(([name, other]) => name !== event || other !== listener);
+    return this;
+  },
 } as unknown as Room & { state: ConnectionState };
 const REFUSED = new Error('camera access denied');
 
@@ -37,6 +48,7 @@ beforeEach(() => {
   micOffCall = jest.spyOn(microphone, 'turnMicrophoneOff').mockResolvedValue();
   announce = jest.spyOn(callService, 'startCallService').mockResolvedValue();
   ROOM.state = ConnectionState.Connected;
+  listeners = [];
 });
 
 describe("les périphériques à l'entrée", () => {
@@ -184,6 +196,51 @@ describe('les deux bascules', () => {
 
     expect(devices.current.micOn).toBe(false);
     expect(onNotice).toHaveBeenLastCalledWith('call.microphoneUnavailable');
+  });
+});
+
+// Un organisateur peut couper notre micro. Le bouton restait « allumé » : on
+// parlait sans être entendu, et rien ne le disait.
+describe("le micro coupé par quelqu'un d'autre", () => {
+  async function report(event: RoomEvent, source: Track.Source, who: unknown): Promise<void> {
+    const publication = { source, isMuted: event === RoomEvent.TrackMuted };
+    await act(async () =>
+      listeners
+        .filter(([name]) => name === event)
+        .forEach(([, listen]) => listen(publication, who)),
+    );
+  }
+
+  it.each([
+    [RoomEvent.TrackMuted, true, false],
+    [RoomEvent.TrackUnmuted, false, true],
+  ])('fait suivre le bouton (%s)', async (event, before, after) => {
+    const devices = await join({ micOn: before });
+
+    await report(event, Track.Source.Microphone, ROOM.localParticipant);
+
+    expect(devices.current.micOn).toBe(after);
+  });
+
+  it.each([
+    ['la caméra', Track.Source.Camera, () => ROOM.localParticipant],
+    ["le micro d'un autre", Track.Source.Microphone, () => ({})],
+  ])('ne suit pas %s', async (_label, source, who) => {
+    const devices = await join({ micOn: true });
+
+    await report(RoomEvent.TrackMuted, source, who());
+
+    expect(devices.current.micOn).toBe(true);
+  });
+
+  it("ne suit plus rien une fois l'écran fermé", async () => {
+    const chosen = { micOn: true, cameraOn: true };
+    const { unmount } = await renderHook(() => useCallDevices(ROOM, chosen, onNotice));
+    expect(listeners).toHaveLength(2);
+
+    await unmount();
+
+    expect(listeners).toEqual([]);
   });
 });
 

@@ -1,5 +1,12 @@
-import { ConnectionState, type Room } from 'livekit-client';
-import { useCallback, useState } from 'react';
+import {
+  ConnectionState,
+  RoomEvent,
+  Track,
+  type Participant,
+  type Room,
+  type TrackPublication,
+} from 'livekit-client';
+import { useCallback, useEffect, useState } from 'react';
 
 import { startCallService } from 'src/call/callService';
 import { turnCameraOff, turnCameraOn } from 'src/call/camera';
@@ -50,6 +57,19 @@ export function useCallDevices(
   // Ici et non dans la barre : elle disparaît en plein écran, alors que la
   // reprise doit valoir pour toute la séance.
   useInterruptionRecovery(room, facing, handleCameraLost);
+
+  // Un organisateur peut couper notre micro : sans ceci le bouton restait
+  // « allumé », et l'on parlait sans être entendu.
+  useEffect(() => {
+    const followMic = (publication: TrackPublication, participant: Participant): void => {
+      if (participant !== room.localParticipant) return;
+      if (publication.source === Track.Source.Microphone) setMicOn(!publication.isMuted);
+    };
+    room.on(RoomEvent.TrackMuted, followMic).on(RoomEvent.TrackUnmuted, followMic);
+    return () => {
+      room.off(RoomEvent.TrackMuted, followMic).off(RoomEvent.TrackUnmuted, followMic);
+    };
+  }, [room]);
 
   const handleMicLost = useCallback((): void => {
     setMicOn(false);
