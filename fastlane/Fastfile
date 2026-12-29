@@ -135,6 +135,11 @@ platform :android do
       skip_upload_aab: true,
       skip_upload_apk: true,
       skip_upload_changelogs: true,
+      # Par défaut, un envoi soumet à la validation tout ce qui attend dans la
+      # console. Et quand Google refuse cette première option, `supply`
+      # recommence sans elle, donc soumet : la seconde l'en empêche.
+      changes_not_sent_for_review: true,
+      rescue_changes_not_sent_for_review: false,
       json_key: ENV["SUPPLY_JSON_KEY_PATH"],
       package_name: APP_IDENTIFIER
     )
