@@ -70,6 +70,7 @@ describe("l'accès demandé en séance", () => {
     become(ConnectionState.SignalReconnecting);
     await jest.advanceTimersByTimeAsync(5000);
     become(ConnectionState.Reconnecting);
+    await jest.advanceTimersByTimeAsync(0);
     expect(seen.outcome).toBe('en attente');
 
     become(ConnectionState.Connected);
