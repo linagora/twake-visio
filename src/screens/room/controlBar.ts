@@ -194,44 +194,9 @@ export const BAR_RIPPLE_COLOR = tokens.color.textDark;
 // compte. `{...rest}` est étalé après le défaut de Paper, donc celui-ci gagne.
 export const BAR_HIT_SLOP = { top: 8, bottom: 8, left: 0, right: 0 };
 
-// Les feuilles inférieures qui remplacent les trois menus de la barre. Un
-// `Modal` de Paper devient une feuille par UNE propriété de style, et rien
-// d'autre : voir `wrapper`.
+// Ce que les feuilles inférieures ont en commun et que `bottomSheet.tsx`, qui
+// en est la coquille, ne porte pas.
 export const sheetStyles = StyleSheet.create({
-  // La seule ligne qui fait la feuille. `Modal` pose son enveloppe en
-  // `absoluteFill` avec `justifyContent: 'center'` (`Modal.tsx:238-241`) et
-  // applique la prop `style` APRÈS elle (`Modal.tsx:210-215`) : `flex-end`
-  // gagne donc, et colle la surface au bas de l'écran.
-  wrapper: { justifyContent: 'flex-end' },
-  // `Modal` pose `backgroundColor: 'transparent'` sur sa `Surface`
-  // (`Modal.tsx:243-246`). Ce fond n'est donc pas une précaution de contraste,
-  // c'est une obligation : sans lui la feuille n'a aucun fond. 15,86:1 avec
-  // `textDark`, la même paire que les menus qu'elle remplace.
-  surface: {
-    backgroundColor: tokens.color.surfaceDark,
-    borderTopLeftRadius: tokens.radius.lg,
-    borderTopRightRadius: tokens.radius.lg,
-    paddingVertical: tokens.spacing.sm,
-    // `Menu` bornait sa hauteur (`Menu.tsx:496-539`) ; `Modal` ne borne rien.
-    // Sans cette ligne, une feuille assez longue — la file des mains levées est
-    // la seule ici qui n'a aucune limite en amont — pousse son propre titre
-    // hors de l'écran, et rien ne permet de l'y ramener. 80 % laisse toujours
-    // voir la scène derrière, ce qui dit qu'on est dans une feuille et non sur
-    // un nouvel écran.
-    maxHeight: '80%',
-  },
-  // `flexShrink: 1` et non `flex: 1` : la feuille doit rester HAUTE COMME SON
-  // CONTENU tant qu'il tient, et ne se contraindre qu'au-delà. Avec `flex: 1`,
-  // une feuille de deux lignes occuperait d'emblée 80 % de l'écran.
-  scroll: { flexShrink: 1 },
-  // Le titre de la feuille. Il porte son propre espacement plutôt que celui
-  // d'une ligne : une ligne est pressable et veut une cible haute, un titre ne
-  // l'est pas.
-  title: {
-    color: tokens.color.textDark,
-    paddingHorizontal: tokens.spacing.md,
-    paddingVertical: tokens.spacing.sm,
-  },
   // La ligne. 16 dp de padding vertical de part et d'autre d'un texte de
   // ~20 dp donnent ~52 dp de cible — au-dessus des 44 dp que la barre s'impose,
   // parce qu'ici la place ne manque pas.

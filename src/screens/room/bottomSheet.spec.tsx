@@ -14,6 +14,15 @@ jest.mock(
   () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
 );
 
+// `require` et non `import * as` : l'interop de Babel copierait le module, et
+// l'espion serait posé sur une copie que le composant ne lit jamais.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const RN: typeof import('react-native') = require('react-native');
+
+beforeEach(() => {
+  jest.restoreAllMocks();
+});
+
 function withPaper(node: React.ReactElement): React.ReactElement {
   return <PaperProvider theme={{ animation: { scale: 0 } }}>{node}</PaperProvider>;
 }
@@ -157,10 +166,21 @@ describe('BottomSheet', () => {
   // dispose pas les vues et ne fait défiler rien. Ceux-ci prouvent la seule
   // chose gardable — que la borne et le conteneur défilant n'ont pas été
   // retirés.
-  it('borne la hauteur de la feuille', async () => {
+  //
+  // Un NOMBRE, jamais un pourcentage : sur iOS, `Surface` rend deux vues
+  // emboîtées et pose `maxHeight` sur celle du DEDANS. `'80%'` y valait 80 % du
+  // contenu, et chaque feuille perdait ses dernières lignes. Les deux hauteurs
+  // prouvent que la borne suit la fenêtre.
+  it.each([
+    { height: 1000, maxHeight: 800 },
+    { height: 400, maxHeight: 320 },
+  ])('borne la feuille à 80 % d’une fenêtre haute de $height', async ({ height, maxHeight }) => {
+    jest
+      .spyOn(RN, 'useWindowDimensions')
+      .mockReturnValue({ fontScale: 1, height, scale: 1, width: 700 });
     await render(sheet(true));
 
-    expect(screen.getByTestId('test-sheet-surface')).toHaveStyle({ maxHeight: '80%' });
+    expect(screen.getByTestId('test-sheet-surface')).toHaveStyle({ maxHeight });
   });
 
   it('fait défiler son contenu sans emporter son titre', async () => {

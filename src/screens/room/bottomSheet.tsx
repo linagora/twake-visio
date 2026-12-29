@@ -1,6 +1,6 @@
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Modal, Portal } from 'react-native-paper';
 
 import { tokens } from 'src/ui/tokens';
@@ -46,6 +46,18 @@ const HANDLE_WIDTH = 42;
 const HANDLE_HEIGHT = 4;
 const HANDLE_RADIUS = 3;
 
+// La part de la fenêtre qu'une feuille ne dépasse jamais. `Menu` bornait sa
+// hauteur (`Menu.tsx:496-539`) ; `Modal` ne borne rien. Sans elle, une feuille
+// assez longue — la file des mains levées est la seule ici qui n'a aucune
+// limite en amont — pousse son propre titre hors de l'écran, et rien ne permet
+// de l'y ramener. 80 % laisse toujours voir la scène derrière, ce qui dit qu'on
+// est dans une feuille et non sur un nouvel écran.
+//
+// À multiplier par la hauteur de la fenêtre, jamais à écrire `'80%'` : sur iOS,
+// `Surface` rend deux vues emboîtées et pose `maxHeight` sur celle du dedans,
+// donc un pourcentage y vaut 80 % du CONTENU et coupe le bas de la feuille.
+const MAX_HEIGHT_RATIO = 0.8;
+
 const styles = StyleSheet.create({
   // La seule ligne qui fait la feuille. `Modal` pose son enveloppe en
   // `absoluteFill` avec `justifyContent: 'center'` (`Modal.tsx:238-241`) et
@@ -58,13 +70,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: SHEET_RADIUS,
     paddingTop: tokens.spacing.sm,
     paddingBottom: tokens.spacing.md,
-    // `Menu` bornait sa hauteur (`Menu.tsx:496-539`) ; `Modal` ne borne rien.
-    // Sans cette ligne, une feuille assez longue — la file des mains levées est
-    // la seule ici qui n'a aucune limite en amont — pousse son propre titre
-    // hors de l'écran, et rien ne permet de l'y ramener. 80 % laisse toujours
-    // voir la scène derrière, ce qui dit qu'on est dans une feuille et non sur
-    // un nouvel écran.
-    maxHeight: '80%',
   },
   handle: {
     alignSelf: 'center',
@@ -125,7 +130,7 @@ export type BottomSheetProps = {
 //
 // — AUCUNE borne de hauteur, là où `Menu` en avait une (`Menu.tsx:496-539`) et
 //   enveloppait ses enfants d'un `ScrollView` au-delà d'un seuil (`:687-693`).
-//   D'où le `maxHeight` de `styles.surface` et le `ScrollView` ci-dessous :
+//   D'où `MAX_HEIGHT_RATIO` et le `ScrollView` ci-dessous :
 //   sans eux, une liste assez longue pousse le haut de la feuille hors de
 //   l'écran, SANS moyen de l'y ramener. Calculé depuis les métriques MD3 de
 //   Paper (~240 dp fixes, ~32 dp par ligne), le seuil tombait à environ onze
@@ -146,6 +151,8 @@ export function BottomSheet({
   children,
 }: BottomSheetProps): React.ReactElement {
   const { t } = useTranslation();
+  const { height } = useWindowDimensions();
+  const bound = { maxHeight: height * MAX_HEIGHT_RATIO };
 
   return (
     <Portal>
@@ -154,7 +161,7 @@ export function BottomSheet({
         visible={visible}
         onDismiss={onDismiss}
         style={styles.wrapper}
-        contentContainerStyle={styles.surface}
+        contentContainerStyle={[styles.surface, bound]}
         // Le défaut de Paper est la chaîne anglaise en dur `'Close modal'`
         // (`Modal.tsx:107`), ce qu'interdit la règle « aucune chaîne en dur ».
         overlayAccessibilityLabel={t('call.closeSheet')}
