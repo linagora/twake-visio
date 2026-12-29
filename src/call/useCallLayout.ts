@@ -2,6 +2,7 @@ import type { Room } from 'livekit-client';
 import { useMemo, useSyncExternalStore } from 'react';
 
 import type { Box } from 'src/call/grid';
+import { withoutHidden } from 'src/call/hiddenStore';
 import { selectLayout, type CallLayout } from 'src/call/layout';
 import type { FacingMode } from 'src/call/media';
 import { createRoomViewStore } from 'src/call/participants';
@@ -23,6 +24,8 @@ export function useCallLayout(
   // Une clé de tuile, ou `null` : relayée telle quelle à `selectLayout`, jamais
   // décidée ici. Voir `src/call/layout.ts`.
   pin: string | null,
+  // Les identités que la personne a masquées pour elle : ni tuile, ni scène.
+  hidden: ReadonlySet<string>,
 ): CallLayout | null {
   // Le magasin ne retient rien tant que personne ne s'y abonne — c'est React
   // qui appelle `subscribe` et son nettoyage. Un `useMemo` jeté ne laisse donc
@@ -39,7 +42,9 @@ export function useCallLayout(
 
   return useMemo(
     () =>
-      width === null || height === null ? null : selectLayout(view, facing, { width, height }, pin),
-    [view, facing, width, height, pin],
+      width === null || height === null
+        ? null
+        : selectLayout(withoutHidden(view, hidden), facing, { width, height }, pin),
+    [view, facing, width, height, pin, hidden],
   );
 }

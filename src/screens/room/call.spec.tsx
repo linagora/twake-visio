@@ -2,7 +2,7 @@ import { VideoTrack } from '@livekit/react-native';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { Track } from 'livekit-client';
 import React from 'react';
-import { BackHandler, Share } from 'react-native';
+import { BackHandler, Linking, Share } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
@@ -186,6 +186,7 @@ function presentingParticipant(identity: string, name: string): unknown {
       }
       return undefined;
     },
+    trackPublications: new Map(),
   };
 }
 
@@ -210,6 +211,9 @@ function remoteParticipant(
     // qui veulent l'ABSENCE de micro construisent leur propre coquille.
     getTrackPublication: (source: unknown) =>
       source === Track.Source.Microphone ? { trackSid: `TR_${identity}` } : undefined,
+    // Ce que « Masquer pour moi » coupe. Vide ici : `hiddenStore.spec.ts` dit
+    // quelles pistes le sont, ces tests-ci ce que l'écran montre encore.
+    trackPublications: new Map(),
   };
 }
 
@@ -1248,6 +1252,7 @@ describe('CallScreen, panneau des participants', () => {
     await fireEvent.press(screen.getByTestId('call-header-participants'));
 
     await waitFor(() => expect(screen.getAllByTestId('participant-row')).toHaveLength(2));
+    await openParticipantActions();
     expect(screen.queryByTestId('participant-mute')).toBeNull();
     expect(screen.queryByTestId('participant-remove')).toBeNull();
     expect(screen.queryByTestId('participant-promote')).toBeNull();
@@ -1270,9 +1275,175 @@ describe('CallScreen, panneau des participants', () => {
     await fireEvent.press(screen.getByTestId('call-header-participants'));
 
     await waitFor(() => expect(screen.getAllByTestId('participant-row')).toHaveLength(2));
+    await openParticipantActions();
     expect(screen.queryByTestId('participant-mute')).toBeNull();
     expect(screen.queryByTestId('participant-remove')).toBeNull();
     expect(screen.queryByTestId('participant-promote')).toBeNull();
+  });
+});
+
+describe('CallScreen, masquer une personne', () => {
+  // Bob reste visible dans chacun de ces tests : sans lui, un écran qui
+  // cacherait tout le monde passerait.
+  beforeEach(() => {
+    mockRoom.remoteParticipants.set('u-ada', remoteParticipant('u-ada', 'Ada'));
+    mockRoom.remoteParticipants.set('u-bob', remoteParticipant('u-bob', 'Bob'));
+  });
+
+  // Ada est la première personne distante, donc la première cible d'actions :
+  // on n'en propose pas sur soi-même.
+  async function toggleAda(): Promise<void> {
+    await openParticipantActions(0);
+    expect(screen.getByTestId('participant-sheet-title')).toHaveTextContent('Ada');
+    await fireEvent.press(screen.getByTestId('participant-hide'));
+  }
+
+  it('ôte sa vignette mais garde sa ligne, d’où on l’affiche de nouveau', async () => {
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('tile-u-ada:camera')).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+    await toggleAda();
+
+    expect(screen.getByTestId('participant-hidden')).toBeTruthy();
+    expect(screen.getAllByTestId('participant-row')).toHaveLength(3);
+    expect(screen.getByTestId('call-header-participants-count')).toHaveTextContent(
+      'call.participantCount|{"count":3}',
+    );
+
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+    await waitFor(() => expect(screen.getByTestId('tile-u-bob:camera')).toBeTruthy());
+    expect(screen.queryByTestId('tile-u-ada:camera')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+    await toggleAda();
+    expect(screen.queryByTestId('participant-hidden')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+    await waitFor(() => expect(screen.getByTestId('tile-u-ada:camera')).toBeTruthy());
+  });
+
+  it('tait ses messages', async () => {
+    await renderCall();
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+    await toggleAda();
+
+    await receiveChat('u-ada', 's-1', 'de Ada', 1_000);
+    await receiveChat('u-bob', 's-2', 'de Bob', 2_000);
+
+    expect(screen.getByTestId('chat-unread')).toHaveTextContent('1');
+  });
+
+  it('tait ses réactions', async () => {
+    await renderCall();
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+    await toggleAda();
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+
+    const reaction = new TextEncoder().encode(
+      '{"type":"reactionReceived","data":{"emoji":"party-popper"}}',
+    );
+    await emitRoom('dataReceived', reaction, { identity: 'u-ada' });
+    await emitRoom('dataReceived', reaction, { identity: 'u-bob' });
+
+    await waitFor(() => expect(screen.getByTestId('reaction-overlay')).toBeTruthy());
+    const overlay = within(screen.getByTestId('reaction-overlay'));
+    expect(overlay.getByText('Bob')).toBeTruthy();
+    expect(overlay.queryByText('Ada')).toBeNull();
+  });
+
+  it('ôte sa main de la file des mains levées', async () => {
+    mockRoom.remoteParticipants.set(
+      'u-ada',
+      remoteParticipant('u-ada', 'Ada', { handRaisedAt: '2026-07-30T10:00:01Z' }),
+    );
+    mockRoom.remoteParticipants.set(
+      'u-bob',
+      remoteParticipant('u-bob', 'Bob', { handRaisedAt: '2026-07-30T10:00:02Z' }),
+    );
+    await renderCall();
+    await waitFor(() =>
+      expect(screen.getByTestId('raised-hands-banner-name')).toHaveTextContent(
+        'call.handRaisedBy|{"name":"Ada"}',
+      ),
+    );
+
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+    await toggleAda();
+
+    expect(screen.getByTestId('raised-hands-banner-name')).toHaveTextContent(
+      'call.handRaisedBy|{"name":"Bob"}',
+    );
+    expect(screen.queryByTestId('raised-hands-banner-others')).toBeNull();
+  });
+
+  it('cesse d’écouter la séance au démontage', async () => {
+    const view = await renderCall();
+    await waitFor(() => expect(screen.getByTestId('leave-btn')).toBeTruthy());
+    expect(mockRoomHandlers.get('trackPublished')?.length ?? 0).toBeGreaterThan(0);
+
+    await view.unmount();
+
+    expect(mockRoomHandlers.get('trackPublished') ?? []).toHaveLength(0);
+  });
+});
+
+describe('CallScreen, signaler une personne', () => {
+  beforeEach(() => {
+    mockRoom.remoteParticipants.set('u-ada', remoteParticipant('u-ada', 'Ada'));
+    // `Linking` est déjà doublé par le préréglage de React Native :
+    // `restoreAllMocks` ne vide donc pas les appels du test précédent.
+    jest.mocked(Linking.openURL).mockClear();
+  });
+
+  async function reportAda(): Promise<void> {
+    await openParticipantActions(0);
+    await fireEvent.press(screen.getByTestId('participant-report'));
+  }
+
+  it('prépare un e-mail au support, avec la personne et le lien de la réunion', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    // Un invité d'un AUTRE serveur : une adresse constante se verrait.
+    jest.spyOn(visitor, 'getVisitor').mockReturnValue(GUEST);
+    await renderCall();
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+
+    await reportAda();
+
+    const body =
+      'report.body|{"name":"Ada","meeting":"https://meet.acme.com/reunion","id":"u-ada"}';
+    expect(openURL).toHaveBeenCalledWith(
+      `mailto:support@twake.app?subject=report.subject&body=${encodeURIComponent(body)}`,
+    );
+    expect(screen.queryByTestId('call-notice')).toBeNull();
+  });
+
+  it('donne l’adresse quand le téléphone n’a pas de messagerie', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('No Activity'));
+    await renderCall();
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+
+    await reportAda();
+    await waitFor(() =>
+      expect(screen.getByTestId('call-notice')).toHaveTextContent('report.noMailApp'),
+    );
+
+    // Un second essai qui aboutit efface le message du premier.
+    openURL.mockResolvedValue(undefined);
+    await reportAda();
+    await waitFor(() => expect(screen.queryByTestId('call-notice')).toBeNull());
+  });
+
+  it('ne prépare rien une fois la session refermée', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    await renderCall();
+    await fireEvent.press(screen.getByTestId('call-header-participants'));
+    await openParticipantActions(0);
+    jest.spyOn(visitor, 'getVisitor').mockReturnValue(null);
+
+    await fireEvent.press(screen.getByTestId('participant-report'));
+
+    expect(openURL).not.toHaveBeenCalled();
   });
 });
 

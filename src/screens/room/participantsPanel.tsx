@@ -51,6 +51,12 @@ const styles = StyleSheet.create({
     fontSize: tokens.typography.rowHint.fontSize,
     lineHeight: tokens.typography.rowHint.lineHeight,
   },
+  hidden: {
+    color: tokens.color.textDark,
+    fontFamily: tokens.font.medium,
+    fontSize: tokens.typography.rowHint.fontSize,
+    lineHeight: tokens.typography.rowHint.lineHeight,
+  },
   // Expulser est la seule des trois actions qu'on ne rattrape pas. La couleur
   // est locale plutôt qu'empruntée à `sheetStyles.rowTitleDanger` : ce
   // sous-lot ne possède pas `controlBar.ts`, et une valeur qu'on ne possède
@@ -60,6 +66,7 @@ const styles = StyleSheet.create({
 
 type RowProps = {
   readonly participant: ParticipantView;
+  readonly isHidden: boolean;
   readonly canModerate: boolean;
   // Le trackSid en second argument : `mute-participant` du serveur meet
   // l'exige, et la ligne est le seul endroit qui sache lequel — voir
@@ -67,6 +74,10 @@ type RowProps = {
   readonly onMute: (identity: string, trackSid: string) => void;
   readonly onRemove: (identity: string) => void;
   readonly onRole: (identity: string, role: ParticipantRole) => void;
+  readonly onToggleHidden: (identity: string) => void;
+  // Le nom AFFICHÉ en second argument, repli compris : c'est lui que le support
+  // lira.
+  readonly onReport: (identity: string, name: string) => void;
 };
 
 // Une ligne, une personne. Même répartition que VideoTile dans stage.tsx :
@@ -100,10 +111,13 @@ type RowProps = {
 // disait.
 function ParticipantRow({
   participant,
+  isHidden,
   canModerate,
   onMute,
   onRemove,
   onRole,
+  onToggleHidden,
+  onReport,
 }: RowProps): React.ReactElement {
   const { t } = useTranslation();
   const [sheetVisible, setSheetVisible] = useState(false);
@@ -130,9 +144,10 @@ function ParticipantRow({
   // propriétaire, et un rôle ne se donne qu'à un compte.
   const canManage = canAct && participant.role !== 'owner';
   const isAdministrator = participant.role === 'administrator';
-  // Un propriétaire sans micro publié n'a rien à proposer : la feuille
-  // s'ouvrirait vide.
-  const hasActions = canManage || (canAct && micTrackSid !== null);
+  // Masquer et signaler sont à tout le monde, sans droit à demander : le premier
+  // ne change que son propre écran, le second prépare un e-mail. On ne se masque
+  // ni ne se signale soi-même.
+  const hasActions = !participant.isLocal;
 
   return (
     <>
@@ -171,17 +186,27 @@ function ParticipantRow({
         // Le vert reviendra le jour où `ParticipantView` portera `isMuted` —
         // ce qui touche `src/call/`, donc un autre lot que ce restylage.
         //
+        // Une personne masquée ne s'entend plus : l'état de son micro ne dirait
+        // rien d'utile, et cette ligne est le seul endroit qui rappelle qu'on
+        // la masque.
+        //
         // Rendue en fonction, jamais en chaîne : `List.Item` ne pose aucun
         // `testID` sur le `Text` de sa description (`ListItem.tsx:190-203`), et
         // sans testID la couleur explicite n'est gardable par rien.
         description={
-          micTrackSid === null
+          isHidden
             ? () => (
-                <Text testID="participant-mic-off" style={styles.micOff}>
-                  {t('call.muted')}
+                <Text testID="participant-hidden" style={styles.hidden}>
+                  {t('participants.hidden')}
                 </Text>
               )
-            : undefined
+            : micTrackSid === null
+              ? () => (
+                  <Text testID="participant-mic-off" style={styles.micOff}>
+                    {t('call.muted')}
+                  </Text>
+                )
+              : undefined
         }
         right={() =>
           hasActions ? (
@@ -226,7 +251,7 @@ function ParticipantRow({
               griser — la convention de cet écran, et la seule qui tienne ici
               puisqu'un `SheetRow` désactivé retomberait de toute façon sur le
               quasi-noir de Paper. */}
-          {micTrackSid !== null ? (
+          {canAct && micTrackSid !== null ? (
             <SheetRow
               testID="participant-mute"
               title={t('participants.mute')}
@@ -246,7 +271,23 @@ function ParticipantRow({
               }}
             />
           ) : null}
-          {/* Expulser est la seule des trois qu'on ne rattrape pas : la
+          <SheetRow
+            testID="participant-hide"
+            title={t(isHidden ? 'participants.unhide' : 'participants.hide')}
+            onPress={() => {
+              setSheetVisible(false);
+              onToggleHidden(participant.identity);
+            }}
+          />
+          <SheetRow
+            testID="participant-report"
+            title={t('participants.report')}
+            onPress={() => {
+              setSheetVisible(false);
+              onReport(participant.identity, label);
+            }}
+          />
+          {/* Expulser est la seule de toutes qu'on ne rattrape pas : la
               personne doit rejoindre à nouveau. `rowTitleDanger` la distingue,
               et elle vient en dernier — jamais adjacente à l'action la plus
               anodine. */}
@@ -268,25 +309,33 @@ function ParticipantRow({
 }
 
 export type ParticipantsPanelProps = {
+  // Tout le monde, personnes masquées comprises : c'est ici, et nulle part
+  // ailleurs, qu'on les affiche de nouveau.
   readonly participants: readonly ParticipantView[];
+  readonly hidden: ReadonlySet<string>;
   readonly canModerate: boolean;
   // Deux arguments : voir `RowProps.onMute`.
   readonly onMute: (identity: string, trackSid: string) => void;
   readonly onRemove: (identity: string) => void;
   readonly onRole: (identity: string, role: ParticipantRole) => void;
+  readonly onToggleHidden: (identity: string) => void;
+  readonly onReport: (identity: string, name: string) => void;
 };
 
-// Coquille : elle reçoit une liste et trois rappels, elle ne va rien chercher
+// Coquille : elle reçoit une liste et des rappels, elle ne va rien chercher
 // elle-même. Deux identifiants circulent dans ce périmètre — l'UUID de lobby
 // et l'identité LiveKit — et ne s'échangent pas ; ce panneau ne connaît que la
-// seconde, celle que porte `ParticipantView.identity` et que reçoivent les
-// trois rappels.
+// seconde, celle que porte `ParticipantView.identity` et que reçoivent tous les
+// rappels.
 export function ParticipantsPanel({
   participants,
+  hidden,
   canModerate,
   onMute,
   onRemove,
   onRole,
+  onToggleHidden,
+  onReport,
 }: ParticipantsPanelProps): React.ReactElement {
   const { t } = useTranslation();
 
@@ -299,10 +348,13 @@ export function ParticipantsPanel({
         renderItem={({ item }) => (
           <ParticipantRow
             participant={item}
+            isHidden={hidden.has(item.identity)}
             canModerate={canModerate}
             onMute={onMute}
             onRemove={onRemove}
             onRole={onRole}
+            onToggleHidden={onToggleHidden}
+            onReport={onReport}
           />
         )}
       />

@@ -20,6 +20,16 @@ function person(identity: string, isLocal = false): Participant {
   } as unknown as Participant;
 }
 
+function presenting(identity: string): Participant {
+  return {
+    ...person(identity),
+    getTrackPublication: (source: Track.Source) =>
+      source === Track.Source.ScreenShare
+        ? { trackSid: `sc-${identity}`, source, isMuted: false, track: {} }
+        : undefined,
+  } as unknown as Participant;
+}
+
 type RoomProbe = {
   readonly room: Room;
   readonly remotes: Map<string, Participant>;
@@ -66,6 +76,8 @@ function fakeRoom(): RoomProbe {
 // qu'une inventée.
 const BOX: Box = { width: 443, height: 900 };
 
+const NOBODY: ReadonlySet<string> = new Set();
+
 // `CallLayout` est une union discriminée : sans partage d'écran ni épinglage,
 // ces tests observent toujours le mode `grid`. L'aide rétrécit et jette avec le
 // mode réellement obtenu, plutôt qu'un `as` qui mentirait.
@@ -82,7 +94,7 @@ describe('useCallLayout', () => {
     // noir jusqu'à ce que quelqu'un bouge — parfois jamais.
     const { room } = fakeRoom();
 
-    const { result } = await renderHook(() => useCallLayout(room, 'user', BOX, null));
+    const { result } = await renderHook(() => useCallLayout(room, 'user', BOX, null, NOBODY));
 
     expect(asGrid(result.current).tiles.map((t) => t.key)).toEqual(['me:camera']);
   });
@@ -94,7 +106,7 @@ describe('useCallLayout', () => {
     // une trame plus tard, sous une vidéo en cours de lecture.
     const { room } = fakeRoom();
 
-    const { result } = await renderHook(() => useCallLayout(room, 'user', null, null));
+    const { result } = await renderHook(() => useCallLayout(room, 'user', null, null, NOBODY));
 
     expect(result.current).toBeNull();
   });
@@ -105,7 +117,7 @@ describe('useCallLayout', () => {
     // pris seul.
     const { room } = fakeRoom();
     const { result, rerender } = await renderHook(
-      ({ box }: { box: Box | null }) => useCallLayout(room, 'user', box, null),
+      ({ box }: { box: Box | null }) => useCallLayout(room, 'user', box, null, NOBODY),
       { initialProps: { box: null as Box | null } },
     );
     expect(result.current).toBeNull();
@@ -117,7 +129,7 @@ describe('useCallLayout', () => {
 
   it('suit l’arrivée d’un participant annoncée par la Room', async () => {
     const { room, remotes, emit } = fakeRoom();
-    const { result } = await renderHook(() => useCallLayout(room, 'user', BOX, null));
+    const { result } = await renderHook(() => useCallLayout(room, 'user', BOX, null, NOBODY));
 
     await act(async () => {
       remotes.set('bob', person('bob'));
@@ -134,7 +146,7 @@ describe('useCallLayout', () => {
     const { room, remotes } = fakeRoom();
     remotes.set('bob', person('bob'));
     const { result, rerender } = await renderHook(
-      ({ facing }: { facing: FacingMode }) => useCallLayout(room, facing, BOX, null),
+      ({ facing }: { facing: FacingMode }) => useCallLayout(room, facing, BOX, null, NOBODY),
       { initialProps: { facing: 'user' as FacingMode } },
     );
     expect(asGrid(result.current).tiles[0]?.mirror).toBe(true);
@@ -144,11 +156,32 @@ describe('useCallLayout', () => {
     expect(asGrid(result.current).tiles[0]?.mirror).toBe(false);
   });
 
+  it('ne pose aucune tuile pour une personne masquée, et la rend ensuite', async () => {
+    // Elle PARTAGE SON ÉCRAN : sans le filtre, son partage tiendrait la scène
+    // entière, et la disposition ne serait pas une grille.
+    const { room, remotes } = fakeRoom();
+    remotes.set('ada', presenting('ada'));
+    remotes.set('bob', person('bob'));
+    const { result, rerender } = await renderHook(
+      ({ hidden }: { hidden: ReadonlySet<string> }) =>
+        useCallLayout(room, 'user', BOX, null, hidden),
+      { initialProps: { hidden: new Set(['ada']) as ReadonlySet<string> } },
+    );
+    expect(asGrid(result.current).tiles.map((tile) => tile.key)).toEqual([
+      'me:camera',
+      'bob:camera',
+    ]);
+
+    await rerender({ hidden: NOBODY });
+
+    expect(result.current?.mode).toBe('focus');
+  });
+
   it('détache ses gestionnaires au démontage', async () => {
     // Sans cela, chaque passage sur l'écran laisse une Room qui rappelle un
     // composant démonté à chaque piste publiée par n'importe qui.
     const { room, subscribedEvents } = fakeRoom();
-    const { unmount } = await renderHook(() => useCallLayout(room, 'user', BOX, null));
+    const { unmount } = await renderHook(() => useCallLayout(room, 'user', BOX, null, NOBODY));
     expect(subscribedEvents()).not.toEqual([]);
 
     await unmount();

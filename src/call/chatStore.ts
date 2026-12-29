@@ -7,6 +7,7 @@ import {
   unreadCount,
   type ChatMessage,
 } from 'src/call/chat';
+import type { HiddenStore } from 'src/call/hiddenStore';
 
 // `CHAT_MAX_LENGTH` borne un message ; rien ne bornait leur NOMBRE avant ce
 // chiffre, et une séance longue grossissait le fil sans fin. 500 est choisi
@@ -39,8 +40,16 @@ export type ChatStore = {
   dispose: () => void;
 };
 
-export function createChatStore(room: Room): ChatStore {
+export function createChatStore(
+  room: Room,
+  // Le filtre vit ICI et non dans l'écran : seul ce magasin sait ce qui a été
+  // lu, et les messages d'une personne masquée ne doivent ni compter comme non
+  // lus, ni passer pour lus sans avoir été montrés.
+  hiddenStore: Pick<HiddenStore, 'subscribe' | 'getSnapshot'>,
+): ChatStore {
   const listeners = new Set<() => void>();
+  // Le fil ENTIER, personnes masquées comprises : elles peuvent être affichées
+  // de nouveau. Ce qui se montre passe par `visibleLog`.
   let log: readonly ChatMessage[] = [];
   // Les clés des messages déjà lus, jamais un horodatage : `sentAt` vient de
   // l'horloge de l'émetteur et n'est comparable à rien. Voir `unreadCount`.
@@ -77,6 +86,11 @@ export function createChatStore(room: Room): ChatStore {
     // Copie de la liste : un abonné qui se désabonne en recevant l'avis ne
     // doit pas changer qui reçoit *cet* avis-là.
     for (const listener of Array.from(listeners)) listener();
+  }
+
+  function visibleLog(): readonly ChatMessage[] {
+    const hidden = hiddenStore.getSnapshot();
+    return log.filter((message) => !hidden.has(message.identity));
   }
 
   function receive(reader: TextStreamReader, participantInfo: { identity: string }): void {
@@ -129,6 +143,8 @@ export function createChatStore(room: Room): ChatStore {
   room.unregisterTextStreamHandler(CHAT_TOPIC);
   room.registerTextStreamHandler(CHAT_TOPIC, receive);
 
+  const unsubscribeHidden = hiddenStore.subscribe(invalidate);
+
   return {
     subscribe(onChange: () => void): () => void {
       listeners.add(onChange);
@@ -141,7 +157,10 @@ export function createChatStore(room: Room): ChatStore {
     },
 
     getSnapshot(): ChatSnapshot {
-      if (snapshot === null) snapshot = { log, unread: unreadCount(log, readKeys) };
+      if (snapshot === null) {
+        const visible = visibleLog();
+        snapshot = { log: visible, unread: unreadCount(visible, readKeys) };
+      }
       return snapshot;
     },
 
@@ -172,7 +191,7 @@ export function createChatStore(room: Room): ChatStore {
     },
 
     markRead(): void {
-      // Marque lu ce qui est PRÉSENT, message par message.
+      // Marque lu ce qui est MONTRÉ, message par message.
       //
       // Le saut sur `isLocal` est une ÉCONOMIE, pas une garde, et aucun test ne
       // peut le faire rougir : `unreadCount` écarte déjà les siens, donc les
@@ -182,7 +201,7 @@ export function createChatStore(room: Room): ChatStore {
       // C'est écrit pour qu'on ne cherche pas le test manquant, qui n'existe
       // pas.
       let changed = false;
-      for (const message of log) {
+      for (const message of visibleLog()) {
         if (message.isLocal) continue;
         const key = messageKey(message);
         if (readKeys.has(key)) continue;
@@ -198,6 +217,7 @@ export function createChatStore(room: Room): ChatStore {
     dispose(): void {
       disposed = true;
       room.unregisterTextStreamHandler(CHAT_TOPIC);
+      unsubscribeHidden();
       listeners.clear();
     },
   };

@@ -211,5 +211,13 @@
   "join.pasteHelp": "Pegue el enlace recibido: el código se rellena solo.",
   "join.pasteHelpWithServer": "Pegue el enlace recibido: el servidor y el código se rellenan solos.",
   "join.or": "o",
-  "join.otherServer": "¿Otro servidor?"
+  "join.otherServer": "¿Otro servidor?",
+  "prejoin.acceptTerms": "Al unirse, acepta las condiciones de uso",
+  "participants.hide": "Ocultar para mí",
+  "participants.unhide": "Mostrar de nuevo",
+  "participants.hidden": "Usted oculta a esta persona",
+  "participants.report": "Denunciar",
+  "report.subject": "Twake Visio: denunciar a un participante",
+  "report.body": "Participante: {{name}}\nReunión: {{meeting}}\nReferencia: {{id}}\n\nQué ha pasado:\n",
+  "report.noMailApp": "No hay ninguna aplicación de correo. Escriba a support@twake.app"
 }

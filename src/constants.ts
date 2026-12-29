@@ -10,6 +10,8 @@ export const DEFAULT_CLIENT_ID = 'twake-visio';
 export const DEFAULT_SERVER_URL = 'https://meet.linagora.com';
 export const REQUEST_TIMEOUT_MS = 15_000;
 export const PRIVACY_POLICY_URL = 'https://github.com/linagora/twake-visio/blob/main/PRIVACY.md';
+export const TERMS_OF_USE_URL = 'https://twake.app/terms';
+export const SUPPORT_EMAIL = 'support@twake.app';
 
 // Le schéma sous lequel meet lit le jeton de salle : `Authorization:
 // X-LiveKit-Token <jeton>`. Même nom que la constante du serveur, dans

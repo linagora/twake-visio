@@ -22,6 +22,7 @@ import { createChatStore } from 'src/call/chatStore';
 import { createCallSession } from 'src/call/connection';
 import type { Box } from 'src/call/grid';
 import { handPosition, isHandRaised, otherRaisedHands, raisedHands } from 'src/call/hands';
+import { createHiddenStore, withoutHidden } from 'src/call/hiddenStore';
 import {
   applyEffect,
   areEffectsSupported,
@@ -45,6 +46,7 @@ import { takeRoomAccess } from 'src/call/pendingAccess';
 import type { CallState, RoomAccess } from 'src/call/types';
 import { useCallLayout } from 'src/call/useCallLayout';
 import { useBackPress } from 'src/navigation/useBackPress';
+import { openReportMail } from 'src/rooms/reportMail';
 import { shareMeetingLink } from 'src/rooms/shareLink';
 import { useWaitingParticipants } from 'src/rooms/useWaitingParticipants';
 import { firstWaiting } from 'src/rooms/waitingQueue';
@@ -79,6 +81,7 @@ type MessageKey =
   | 'call.handFailed'
   | 'chat.sendFailed'
   | 'call.linkCopied'
+  | 'report.noMailApp'
   | RecordingMessageKey;
 
 // Sert deux appelants : l'admission d'une personne qui attend, et les trois
@@ -115,12 +118,13 @@ function toApiErrorMessage(error: ApiError): MessageKey {
   }
 }
 
-// Les six familles de gestes qui peuvent poser un message dans l'unique
+// Les familles de gestes qui peuvent poser un message dans l'unique
 // Snackbar de cet écran. Ce n'est PAS une taxonomie d'erreurs — deux familles
 // peuvent poser la même clé (`error.forbidden` vaut pour la modération comme
 // pour l'admission) — c'est la PROVENANCE, et elle ne sert qu'à décider ce
 // qu'un succès a le droit d'effacer.
-type NoticeKind = 'device' | 'hand' | 'chat' | 'lobby' | 'moderation' | 'recording' | 'link';
+type NoticeKind =
+  'device' | 'hand' | 'chat' | 'lobby' | 'moderation' | 'recording' | 'link' | 'report';
 
 type Notice = {
   readonly kind: NoticeKind;
@@ -322,13 +326,23 @@ export function CallScreen(): React.ReactElement {
   // publications de LiveKit, donc rien n'a besoin de descendre d'ici.
   useInterruptionRecovery(session.getRoom());
 
+  // Les personnes que l'on a masquées pour soi. Une seule règle : rien de ce
+  // qui vient d'elles ne s'affiche plus — scène, discussion, réactions, mains
+  // levées —, sauf leur ligne dans la liste des participants, d'où on les
+  // affiche de nouveau.
+  //
+  // `useState` et non `useMemo`, comme le magasin de réactions plus bas : il
+  // s'abonne à la Room dès sa construction.
+  const [hiddenStore] = useState(() => createHiddenStore(session.getRoom()));
+  const hidden = useSyncExternalStore(hiddenStore.subscribe, hiddenStore.getSnapshot);
+
   // Tout ce qui se décide de l'affichage est derrière ce seul appel :
   // `src/call/participants` lit la Room, `src/call/layout` choisit, et l'écran
   // n'a plus qu'une liste de vignettes à passer à sa coquille de rendu.
   //
   // `null` tant que la boîte l'est : il n'y a pas de disposition possible sans
   // savoir dans quoi on dispose.
-  const layout = useCallLayout(session.getRoom(), facing, box, pin);
+  const layout = useCallLayout(session.getRoom(), facing, box, pin, hidden);
 
   // Résolue contre la disposition présente, comme l'épinglage : une tuile qui
   // disparaît (la personne quitte la séance) ne laisse pas l'écran figé sur du
@@ -493,7 +507,7 @@ export function CallScreen(): React.ReactElement {
   // `ApiResult<void>` rend son échec ordinaire — un salon dont on n'est plus
   // administrateur, un 403 — comme une *valeur* (`{ ok: false }`), jamais
   // comme un rejet : un simple `.catch()` sur ces trois actions ne le
-  // verrait donc jamais passer. Une seule case, six familles de gestes.
+  // verrait donc jamais passer. Une seule case pour toutes les familles.
   //
   // Le `kind` est porté AVEC la clé, et il ne sert qu'à une chose : décider ce
   // qu'un succès a le droit d'effacer. Sans lui, chaque famille posait `null`
@@ -546,7 +560,7 @@ export function CallScreen(): React.ReactElement {
   // La file est dérivée de la même vue, sans second magasin : le store est
   // déjà invalidé par `ParticipantAttributesChanged`, et `readRoomView`
   // reconstruit la vue entière.
-  const hands = useMemo(() => raisedHands(roomView), [roomView]);
+  const hands = useMemo(() => raisedHands(withoutHidden(roomView, hidden)), [roomView, hidden]);
   const handRaised = isHandRaised(roomView.local);
   const handRank = handPosition(hands, roomView.local.identity);
 
@@ -571,7 +585,11 @@ export function CallScreen(): React.ReactElement {
   // détacherait. `createReactionStore` s'abonne dès sa construction : il n'y
   // a pas de second instant où le faire.
   const [reactionStore] = useState(() => createReactionStore(session.getRoom()));
-  const reactions = useSyncExternalStore(reactionStore.subscribe, reactionStore.getSnapshot);
+  const allReactions = useSyncExternalStore(reactionStore.subscribe, reactionStore.getSnapshot);
+  const reactions = useMemo(
+    () => allReactions.filter(({ identity }) => !hidden.has(identity)),
+    [allReactions, hidden],
+  );
   // `useState` et non `useMemo`, pour la raison exacte du magasin de réactions
   // juste au-dessus — et non celle des deux premiers, qui peuvent relire la
   // Room : celui-ci enregistre un gestionnaire de flux DÈS SA CONSTRUCTION, et React
@@ -580,7 +598,7 @@ export function CallScreen(): React.ReactElement {
   // que la session, plus haut. Un message est un ÉVÉNEMENT et non un état :
   // rien ne le porte après son passage, donc une fenêtre sans écoute est une
   // perte définitive, là où les deux autres magasins peuvent relire la Room.
-  const [chatStore] = useState(() => createChatStore(session.getRoom()));
+  const [chatStore] = useState(() => createChatStore(session.getRoom(), hiddenStore));
   const chat = useSyncExternalStore(chatStore.subscribe, chatStore.getSnapshot);
 
   // `Room.id` est `string | null` depuis le premier commit d'API : distinct
@@ -663,11 +681,12 @@ export function CallScreen(): React.ReactElement {
       // la Room existe encore, la même précaution que le désabonnement de
       // `setCallState` juste au-dessus.
       reactionStore.dispose();
+      hiddenStore.dispose();
       // Terminal. Sans lui, chaque passage sur cet écran laisse derrière lui
       // une Room vivante, et avec elle le micro, la caméra et le transport.
       session.dispose();
     };
-  }, [session, reactionStore]);
+  }, [session, reactionStore, hiddenStore]);
 
   // Ne dépend d'aucune des bascules : le nettoyage d'un effet s'exécute à
   // chacune de ses relances, et un effet de connexion qui dépendrait de l'état
@@ -818,6 +837,23 @@ export function CallScreen(): React.ReactElement {
     const current = getVisitor();
     if (current === null) return;
     await shareMeetingLink(`${visitorServerUrl(current)}/${slug}`);
+  };
+
+  // L'application n'envoie rien : elle prépare l'e-mail, la personne décide.
+  // La référence est l'identité LiveKit, la seule chose qui désigne quelqu'un
+  // sans ambiguïté : un invité choisit son nom, et peut porter celui d'un autre.
+  const handleReport = async (identity: string, name: string): Promise<void> => {
+    const current = getVisitor();
+    if (current === null) return;
+    const isOpened = await openReportMail({
+      subject: t('report.subject'),
+      body: t('report.body', {
+        name,
+        meeting: `${visitorServerUrl(current)}/${slug}`,
+        id: identity,
+      }),
+    });
+    postNotice('report', isOpened ? null : 'report.noMailApp');
   };
 
   const handleLeave = (): void => {
@@ -1212,10 +1248,13 @@ export function CallScreen(): React.ReactElement {
       <CallPanels
         panel={panel}
         participants={participants}
+        hidden={hidden}
         canModerate={canModerate}
         onMute={handleMuteParticipant}
         onRemove={handleRemoveParticipant}
         onRole={handleChangeParticipantRole}
+        onToggleHidden={hiddenStore.toggle}
+        onReport={handleReport}
         chat={chat}
         onSendChat={handleSendChat}
         onCloseChat={handleCloseChat}
@@ -1269,7 +1308,7 @@ export function CallScreen(): React.ReactElement {
         defaultMicOn={entry.micOn}
         defaultCameraOn={entry.cameraOn}
         onFacingChange={setFacing}
-        // La barre ne connaît pas les six familles : elle n'en est qu'une, et
+        // La barre ne connaît pas les autres familles : elle n'en est qu'une, et
         // ne dit qu'« échec » ou « réussite » sur le changement de
         // périphérique. C'est ici, à sa frontière, que sa provenance est posée.
         onNotice={(key) => postNotice('device', key)}

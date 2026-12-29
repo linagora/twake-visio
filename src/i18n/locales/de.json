@@ -211,5 +211,13 @@
   "join.pasteHelp": "Fügen Sie den erhaltenen Link ein – der Code wird automatisch ausgefüllt.",
   "join.pasteHelpWithServer": "Fügen Sie den erhaltenen Link ein – Server und Code werden automatisch ausgefüllt.",
   "join.or": "oder",
-  "join.otherServer": "Anderer Server?"
+  "join.otherServer": "Anderer Server?",
+  "prejoin.acceptTerms": "Mit dem Beitritt akzeptieren Sie die Nutzungsbedingungen",
+  "participants.hide": "Für mich ausblenden",
+  "participants.unhide": "Wieder anzeigen",
+  "participants.hidden": "Sie blenden diese Person aus",
+  "participants.report": "Melden",
+  "report.subject": "Twake Visio: Teilnehmer melden",
+  "report.body": "Teilnehmer: {{name}}\nBesprechung: {{meeting}}\nReferenz: {{id}}\n\nWas ist passiert:\n",
+  "report.noMailApp": "Keine E-Mail-App gefunden. Schreiben Sie an support@twake.app"
 }

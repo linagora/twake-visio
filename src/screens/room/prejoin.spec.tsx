@@ -40,6 +40,11 @@ jest.mock('expo-router', () => ({
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
+jest.mock('expo-web-browser', () => ({
+  openBrowserAsync: jest.fn(async () => ({ type: 'opened' })),
+}));
+
+const browser = jest.requireMock('expo-web-browser') as { openBrowserAsync: jest.Mock };
 
 // `style` est une prop que `StatusBar` CONSOMME : elle n'atteint aucun élément
 // hôte, et `toHaveProp` y serait vert dans les deux états — la borne écrite dans
@@ -149,6 +154,19 @@ describe('PrejoinScreen', () => {
     await waitFor(() => {
       expect(screen.getByTestId('join-call-btn')).toBeTruthy();
     });
+  });
+
+  it('mène aux conditions d’utilisation, dans une couleur lisible', async () => {
+    jest.spyOn(rooms, 'fetchRoom').mockResolvedValue(ROOM);
+    await render(prejoin());
+    await waitFor(() => expect(screen.getByTestId('prejoin-terms')).toBeTruthy());
+
+    expect(screen.getByTestId('prejoin-terms')).toHaveTextContent('prejoin.acceptTerms');
+    expect(screen.getByTestId('prejoin-terms')).toHaveStyle({ color: tokens.color.textDark });
+
+    await fireEvent.press(screen.getByTestId('prejoin-terms-btn'));
+
+    expect(browser.openBrowserAsync).toHaveBeenCalledWith('https://twake.app/terms');
   });
 
   // La lecture ne dit plus rien de l'admission : c'est « Rejoindre » qui

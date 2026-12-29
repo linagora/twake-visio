@@ -26,10 +26,13 @@ export type CallPanelsProps = {
 
   // Le panneau des participants.
   readonly participants: readonly ParticipantView[];
+  readonly hidden: ReadonlySet<string>;
   readonly canModerate: boolean;
   readonly onMute: (identity: string, trackSid: string) => void;
   readonly onRemove: (identity: string) => void;
   readonly onRole: (identity: string, role: ParticipantRole) => void;
+  readonly onToggleHidden: (identity: string) => void;
+  readonly onReport: (identity: string, name: string) => void;
 
   // Le panneau de discussion.
   readonly chat: ChatSnapshot;
@@ -63,10 +66,13 @@ export type CallPanelsProps = {
 export function CallPanels({
   panel,
   participants,
+  hidden,
   canModerate,
   onMute,
   onRemove,
   onRole,
+  onToggleHidden,
+  onReport,
   chat,
   onSendChat,
   onCloseChat,
@@ -83,10 +89,13 @@ export function CallPanels({
     return (
       <ParticipantsPanel
         participants={participants}
+        hidden={hidden}
         canModerate={canModerate}
         onMute={onMute}
         onRemove={onRemove}
         onRole={onRole}
+        onToggleHidden={onToggleHidden}
+        onReport={onReport}
       />
     );
   }

@@ -58,6 +58,33 @@ function fakeRoom(remoteNames: Readonly<Record<string, string>> = {}): RoomProbe
   };
 }
 
+type HiddenProbe = {
+  readonly subscribe: (onChange: () => void) => () => void;
+  readonly getSnapshot: () => ReadonlySet<string>;
+  readonly set: (...identities: string[]) => void;
+  readonly listenerCount: () => number;
+};
+
+// Personne n'est masqué tant que `set` n'a rien dit.
+function fakeHidden(): HiddenProbe {
+  const listeners = new Set<() => void>();
+  let hidden: ReadonlySet<string> = new Set();
+  return {
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      return () => {
+        listeners.delete(onChange);
+      };
+    },
+    getSnapshot: () => hidden,
+    set: (...identities) => {
+      hidden = new Set(identities);
+      for (const listener of Array.from(listeners)) listener();
+    },
+    listenerCount: () => listeners.size,
+  };
+}
+
 // Un lecteur de flux minimal, du contrat exact que le gestionnaire lit :
 // `info.id`, `info.timestamp`, et un `readAll()` qui rend le texte COMPLET.
 function reader(id: string, timestamp: number, body: string): TextStreamReader {
@@ -99,7 +126,7 @@ describe('createChatStore', () => {
     // `createRoomViewStore`, qui peut périmer sa valeur et relire la Room.
     const probe = fakeRoom();
 
-    createChatStore(probe.room);
+    createChatStore(probe.room, fakeHidden());
 
     expect(probe.registeredTopics()).toEqual([CHAT_TOPIC]);
   });
@@ -111,16 +138,16 @@ describe('createChatStore', () => {
     // appelle deux fois l'initialiseur d'un `useState` en mode strict.
     const probe = fakeRoom();
 
-    createChatStore(probe.room);
+    createChatStore(probe.room, fakeHidden());
 
-    expect(() => createChatStore(probe.room)).not.toThrow();
+    expect(() => createChatStore(probe.room, fakeHidden())).not.toThrow();
     expect(probe.registeredTopics()).toEqual([CHAT_TOPIC]);
   });
 
   it('part sur un fil vide et zéro non-lu', () => {
     // Un arrivant tardif ne voit rien : c'est le sujet de la ligne fixe du
     // panneau, et c'est la vérité du transport (aucun tampon, aucun rejeu).
-    const store = createChatStore(fakeRoom().room);
+    const store = createChatStore(fakeRoom().room, fakeHidden());
 
     expect(store.getSnapshot()).toEqual({ log: [], unread: 0 });
   });
@@ -128,14 +155,14 @@ describe('createChatStore', () => {
   it('rend la même valeur tant que rien ne bouge', () => {
     // Le contrat de `useSyncExternalStore` : une valeur neuve à chaque appel
     // fait boucler le rendu.
-    const store = createChatStore(fakeRoom().room);
+    const store = createChatStore(fakeRoom().room, fakeHidden());
 
     expect(store.getSnapshot()).toBe(store.getSnapshot());
   });
 
   it('ajoute un message reçu, avec son identifiant, son corps et son horodatage', async () => {
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', 1_000, 'bonjour'), { identity: 'u-ada' });
     await settle();
@@ -157,7 +184,7 @@ describe('createChatStore', () => {
     // `participantInfo` ne porte QUE l'identité. La coquille posera son propre
     // repli sur un nom vide ; le magasin n'invente rien.
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', 1_000, 'bonjour'), { identity: 'u-ada' });
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-2', 2_000, 'parti'), { identity: 'u-zoe' });
@@ -168,7 +195,7 @@ describe('createChatStore', () => {
 
   it('applique la règle d’édition sur un second message de même identifiant', async () => {
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', 1_000, 'bonjur'), { identity: 'u-ada' });
     await settle();
@@ -182,7 +209,7 @@ describe('createChatStore', () => {
 
   it('avertit ses abonnés à chaque message reçu', async () => {
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
     const onChange = jest.fn();
     store.subscribe(onChange);
 
@@ -194,7 +221,7 @@ describe('createChatStore', () => {
 
   it('cesse d’avertir un abonné qui s’est désabonné', async () => {
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
     const leaving = jest.fn();
     const staying = jest.fn();
 
@@ -214,7 +241,7 @@ describe('createChatStore', () => {
     // tronqué. Une Snackbar pour un incident qu'on ne peut ni causer ni
     // corriger est du bruit. Journalisé, pas caché.
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     probe.handlerFor(CHAT_TOPIC)?.(failingReader('s-1', 1_000), { identity: 'u-ada' });
     await settle();
@@ -226,7 +253,7 @@ describe('createChatStore', () => {
   it('publie sur le topic du chat et pose l’écho local APRÈS la résolution', async () => {
     const probe = fakeRoom();
     probe.sendText.mockResolvedValue({ id: 's-local', timestamp: 5_000 });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     await expect(store.send('bonjour')).resolves.toBe(true);
 
@@ -249,7 +276,7 @@ describe('createChatStore', () => {
     // mentir pendant une reconnexion.
     const probe = fakeRoom();
     probe.sendText.mockRejectedValue(new Error('canal fermé'));
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     await expect(store.send('bonjour')).resolves.toBe(false);
 
@@ -260,7 +287,7 @@ describe('createChatStore', () => {
     const probe = fakeRoom();
     probe.setLocalName(undefined);
     probe.sendText.mockResolvedValue({ id: 's-local', timestamp: 5_000 });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     await store.send('bonjour');
 
@@ -269,7 +296,7 @@ describe('createChatStore', () => {
 
   it('remet les non-lus à zéro au marquage', async () => {
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', 1_000, 'bonjour'), { identity: 'u-ada' });
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-2', 2_000, 'la suite'), { identity: 'u-ada' });
@@ -288,7 +315,7 @@ describe('createChatStore', () => {
     // secondes laisserait son message non lu pour toujours si le marquage
     // écrivait `Date.now()`.
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
     const future = Date.now() + 3_600_000;
 
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', future, 'en avance'), { identity: 'u-ada' });
@@ -300,7 +327,7 @@ describe('createChatStore', () => {
 
   it('compte comme non lu ce qui arrive après le marquage', async () => {
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', 1_000, 'bonjour'), { identity: 'u-ada' });
     await settle();
@@ -313,7 +340,7 @@ describe('createChatStore', () => {
 
   it('n’avertit personne quand il n’y a rien à marquer', () => {
     const probe = fakeRoom();
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
     const onChange = jest.fn();
     store.subscribe(onChange);
 
@@ -324,7 +351,7 @@ describe('createChatStore', () => {
 
   it('borne le fil à CHAT_LOG_MAX_MESSAGES messages, en retirant les plus anciens', async () => {
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     for (let i = 0; i <= CHAT_LOG_MAX_MESSAGES; i += 1) {
       probe.handlerFor(CHAT_TOPIC)?.(reader(`s-${i}`, 1_000 + i, `msg ${i}`), {
@@ -341,7 +368,7 @@ describe('createChatStore', () => {
 
   it('oublie la clé lue d’un message évincé par la troncature, sans la faire hériter à un rejoueur', async () => {
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', 1_000, 'bonjour'), { identity: 'u-ada' });
     await settle();
@@ -374,7 +401,7 @@ describe('createChatStore', () => {
 
   it('détache exactement ce qu’il a attaché', () => {
     const probe = fakeRoom();
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
 
     store.dispose();
 
@@ -386,7 +413,7 @@ describe('createChatStore', () => {
     // se terminer après. Sans le drapeau, React serait prévenu d'un
     // changement sur un magasin que l'écran a déjà lâché.
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
     const onChange = jest.fn();
     store.subscribe(onChange);
 
@@ -407,7 +434,7 @@ describe('createChatStore', () => {
   // libération, donc `getSnapshot()` rend la même valeur, à l'identique.
   it('ne périme plus son instantané après dispose', async () => {
     const probe = fakeRoom({ 'u-ada': 'Ada' });
-    const store = createChatStore(probe.room);
+    const store = createChatStore(probe.room, fakeHidden());
     const before = store.getSnapshot();
 
     probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', 1_000, 'bonjour'), { identity: 'u-ada' });
@@ -416,5 +443,54 @@ describe('createChatStore', () => {
 
     expect(store.getSnapshot()).toBe(before);
     expect(store.getSnapshot().log).toEqual([]);
+  });
+
+  describe('une personne masquée', () => {
+    it('n’a plus aucun message dans le fil ni dans les non-lus, et les retrouve ensuite', async () => {
+      const probe = fakeRoom({ 'u-ada': 'Ada', 'u-bob': 'Bob' });
+      const hidden = fakeHidden();
+      const store = createChatStore(probe.room, hidden);
+      const onChange = jest.fn();
+      probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', 1_000, 'bonjour'), { identity: 'u-ada' });
+      probe.handlerFor(CHAT_TOPIC)?.(reader('s-2', 2_000, 'salut'), { identity: 'u-bob' });
+      await settle();
+      store.subscribe(onChange);
+
+      hidden.set('u-ada');
+
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect(store.getSnapshot().log.map(({ body }) => body)).toEqual(['salut']);
+      expect(store.getSnapshot().unread).toBe(1);
+
+      hidden.set();
+
+      expect(store.getSnapshot().log.map(({ body }) => body)).toEqual(['bonjour', 'salut']);
+      expect(store.getSnapshot().unread).toBe(2);
+    });
+
+    it('garde non lu un message que l’écran n’a pas montré', async () => {
+      const probe = fakeRoom({ 'u-ada': 'Ada', 'u-bob': 'Bob' });
+      const hidden = fakeHidden();
+      const store = createChatStore(probe.room, hidden);
+      hidden.set('u-ada');
+      probe.handlerFor(CHAT_TOPIC)?.(reader('s-1', 1_000, 'bonjour'), { identity: 'u-ada' });
+      probe.handlerFor(CHAT_TOPIC)?.(reader('s-2', 2_000, 'salut'), { identity: 'u-bob' });
+      await settle();
+
+      store.markRead();
+      hidden.set();
+
+      expect(store.getSnapshot().unread).toBe(1);
+    });
+
+    it('n’est plus suivie après dispose', () => {
+      const hidden = fakeHidden();
+      const store = createChatStore(fakeRoom().room, hidden);
+      expect(hidden.listenerCount()).toBe(1);
+
+      store.dispose();
+
+      expect(hidden.listenerCount()).toBe(0);
+    });
   });
 });

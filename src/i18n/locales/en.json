@@ -211,5 +211,13 @@
   "join.pasteHelp": "Paste the link you received — the code fills in automatically.",
   "join.pasteHelpWithServer": "Paste the link you received — the server and code fill in automatically.",
   "join.or": "or",
-  "join.otherServer": "Another server?"
+  "join.otherServer": "Another server?",
+  "prejoin.acceptTerms": "By joining, you accept the terms of use",
+  "participants.hide": "Hide for me",
+  "participants.unhide": "Show again",
+  "participants.hidden": "You are hiding this person",
+  "participants.report": "Report",
+  "report.subject": "Twake Visio: report a participant",
+  "report.body": "Participant: {{name}}\nMeeting: {{meeting}}\nReference: {{id}}\n\nWhat happened:\n",
+  "report.noMailApp": "No email app found. Write to support@twake.app"
 }
