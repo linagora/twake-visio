@@ -81,6 +81,8 @@ export async function readResponse<T>(response: Response): Promise<ApiResult<T>>
   if (response.status === 400) return await readValidation(response);
   if (response.status === 404) return await readNotFound(response);
   if (!response.ok) return mapStatus(response.status);
+  // Un succès SANS corps : le lire en JSON le ferait passer pour une panne.
+  if (response.status === 204) return { ok: true, value: undefined as T };
 
   try {
     return { ok: true, value: (await response.json()) as T };

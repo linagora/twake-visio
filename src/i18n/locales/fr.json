@@ -219,5 +219,8 @@
   "participants.report": "Signaler",
   "report.subject": "Twake Visio : signaler un participant",
   "report.body": "Participant : {{name}}\nRéunion : {{meeting}}\nRéférence : {{id}}\n\nCe qui s'est passé :\n",
-  "report.noMailApp": "Aucune application de messagerie. Écrivez à support@twake.app"
+  "report.noMailApp": "Aucune application de messagerie. Écrivez à support@twake.app",
+  "coOrganizers.help": "Un co-organisateur peut expulser un participant et changer les réglages de la réunion, même en votre absence. Twake Visio ne le prévient pas. S'il est déjà dans la réunion, il doit en sortir puis y revenir.",
+  "coOrganizers.noAccount": "Personne ne correspond. Il faut s'être connecté au moins une fois à Twake Visio.",
+  "coOrganizers.remove": "Retirer"
 }

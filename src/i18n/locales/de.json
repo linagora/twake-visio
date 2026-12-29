@@ -219,5 +219,8 @@
   "participants.report": "Melden",
   "report.subject": "Twake Visio: Teilnehmer melden",
   "report.body": "Teilnehmer: {{name}}\nBesprechung: {{meeting}}\nReferenz: {{id}}\n\nWas ist passiert:\n",
-  "report.noMailApp": "Keine E-Mail-App gefunden. Schreiben Sie an support@twake.app"
+  "report.noMailApp": "Keine E-Mail-App gefunden. Schreiben Sie an support@twake.app",
+  "coOrganizers.help": "Ein Mitorganisator kann Teilnehmer entfernen und die Einstellungen der Besprechung ändern, auch wenn Sie nicht da sind. Twake Visio benachrichtigt ihn nicht. Ist er bereits in der Besprechung, muss er sie verlassen und erneut beitreten.",
+  "coOrganizers.noAccount": "Niemand gefunden. Die Person muss sich mindestens einmal bei Twake Visio angemeldet haben.",
+  "coOrganizers.remove": "Entfernen"
 }

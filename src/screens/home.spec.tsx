@@ -3,6 +3,7 @@ import React from 'react';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import * as roomAccesses from 'src/api/roomAccesses';
 import * as accounts from 'src/auth/accounts';
 import { tokens } from 'src/ui/tokens';
 import * as upcoming from 'src/calendar/useUpcoming';
@@ -16,6 +17,8 @@ jest.mock('expo-router', () => ({
 
 beforeEach(() => {
   jest.clearAllMocks();
+  // Par défaut, une réunion dont la personne ne peut pas changer les rôles.
+  jest.spyOn(roomAccesses, 'fetchRoomRoles').mockResolvedValue({ ok: true, value: null });
 });
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -264,6 +267,47 @@ describe('HomeScreen', () => {
       );
       // Consulter n'est pas rejoindre : les deux commandes sont voisines.
       expect(mockPush).not.toHaveBeenCalled();
+    });
+
+    it('ouvre « Co-organisateurs » sur la réunion dont on peut changer les rôles', async () => {
+      // Trois réunions : la mienne, celle d'une autre personne, et une réunion
+      // Teams, dont aucun rôle ne se change ici.
+      const mine = { ...EVENT, summary: '10 % & plus ?' };
+      const theirs = {
+        ...EVENT,
+        uid: 'evt-2',
+        meetUrl: 'https://meet.twake-dev.maudet.cloud/aut-rere-uni',
+      };
+      const teams = { ...EVENT, uid: 'evt-3', meetUrl: 'https://teams.microsoft.com/meet/1' };
+      jest.spyOn(upcoming, 'useUpcomingMeetings').mockReturnValue({
+        status: 'ready',
+        events: [mine, theirs, teams],
+        now: NOW,
+      });
+      jest.spyOn(accounts, 'getActiveAccount').mockReturnValue(ACCOUNT as never);
+      const fetchRoles = jest
+        .spyOn(roomAccesses, 'fetchRoomRoles')
+        .mockImplementation(async (_account, slug) => ({
+          ok: true,
+          value: slug === 'mjj-beyv-zai' ? { roomId: 'r-1', members: [] } : null,
+        }));
+
+      await renderHome();
+
+      expect(fetchRoles.mock.calls.map(([, slug]) => slug)).toEqual([
+        'mjj-beyv-zai',
+        'aut-rere-uni',
+      ]);
+      expect(screen.queryByTestId('upcoming-co-organizers-evt-2')).toBe(null);
+      expect(screen.queryByTestId('upcoming-co-organizers-evt-3')).toBe(null);
+
+      await fireEvent.press(screen.getByTestId('upcoming-co-organizers-evt-1'));
+
+      expect(mockPush).toHaveBeenCalledTimes(1);
+      expect(mockPush).toHaveBeenCalledWith({
+        pathname: '/room/[slug]/co-organizers',
+        params: { slug: 'mjj-beyv-zai', title: '10 % & plus ?' },
+      });
     });
 
     it("n'ouvre aucun onglet sans compte actif", async () => {

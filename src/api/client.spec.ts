@@ -100,6 +100,18 @@ describe('authedFetch', () => {
     expect(result).toEqual({ ok: false, error: { kind: 'network' } });
   });
 
+  it('lit un 204 comme un succès sans contenu', async () => {
+    // C'est ce que répond `resource-accesses` au retrait d'un rôle.
+    jest.spyOn(session, 'getAccessToken').mockResolvedValue({ ok: true, token: 'at' });
+    globalThis.fetch = jest.fn(
+      async () => new Response(null, { status: 204 }),
+    ) as unknown as typeof fetch;
+
+    const result = await authedFetch(ACCOUNT, '/api/v1.0/x/', { method: 'DELETE' });
+
+    expect(result).toEqual({ ok: true, value: undefined });
+  });
+
   it('mappe 403 sur forbidden', async () => {
     jest.spyOn(session, 'getAccessToken').mockResolvedValue({ ok: true, token: 'at' });
     globalThis.fetch = jest.fn(

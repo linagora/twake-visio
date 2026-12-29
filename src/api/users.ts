@@ -8,20 +8,23 @@ export type Me = {
   readonly displayName: string;
 };
 
-type RawMe = { id: string; email: string; full_name?: string; short_name?: string };
+// Le modèle `User` de Meet accepte un compte sans adresse et sans nom.
+export type RawMe = {
+  id: string;
+  email: string | null;
+  full_name?: string | null;
+  short_name?: string | null;
+};
+
+export function toMe(raw: RawMe): Me {
+  const email = raw.email ?? '';
+  return { id: raw.id, email, displayName: raw.full_name ?? raw.short_name ?? email };
+}
 
 export async function fetchMe(account: Account): Promise<ApiResult<Me>> {
   const result = await authedFetch<RawMe>(account, '/api/v1.0/users/me/');
   if (!result.ok) return result;
-  const raw = result.value;
-  return {
-    ok: true,
-    value: {
-      id: raw.id,
-      email: raw.email,
-      displayName: raw.full_name ?? raw.short_name ?? raw.email,
-    },
-  };
+  return { ok: true, value: toMe(result.value) };
 }
 
 // Recherche par similarité trigramme sur l'email. Le backend renvoie une liste
@@ -36,12 +39,5 @@ export async function searchUsers(
     `/api/v1.0/users/?q=${encodeURIComponent(query)}`,
   );
   if (!result.ok) return result;
-  return {
-    ok: true,
-    value: result.value.results.map((raw) => ({
-      id: raw.id,
-      email: raw.email,
-      displayName: raw.full_name ?? raw.short_name ?? raw.email,
-    })),
-  };
+  return { ok: true, value: result.value.results.map(toMe) };
 }

@@ -6,10 +6,12 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { getActiveAccount } from 'src/auth/accounts';
+import type { CalendarEvent } from 'src/calendar/ics';
 import { useUpcomingMeetings } from 'src/calendar/useUpcoming';
 import { calendarEventUrl } from 'src/calendar/webCalendar';
 import { DEFAULT_SERVER_URL } from 'src/constants';
 import { agendaHosts, parseMeetingLink } from 'src/navigation/deepLinks';
+import { useAdministrableRooms } from 'src/rooms/useAdministrableRooms';
 import { JoinSheet } from 'src/screens/joinSheet';
 import { ActionCard } from 'src/ui/actionCard';
 import { AppHeader } from 'src/ui/appHeader';
@@ -75,6 +77,20 @@ export function HomeScreen(): React.ReactElement {
     [account],
   );
 
+  // Le même analyseur que les liens profonds, mais PAS la même liste d'hôtes.
+  // `listKnownHosts()` est l'allowlist de ce qui arrive du dehors, et elle ne
+  // contient que deux instances de production : sur toute autre, « Rejoindre »
+  // quitterait l'app. Trouvé par un test avant livraison.
+  //
+  // Ici l'évènement vient de l'agenda de la personne, sur SON instance : c'est
+  // cet hôte-là qui fait autorité, et lui seul.
+  const slugOf = (event: CalendarEvent): string | null =>
+    parseMeetingLink(event.meetUrl, allowedHosts);
+  const administrable = useAdministrableRooms(
+    account,
+    upcoming.status === 'ready' ? upcoming.events.flatMap((event) => slugOf(event) ?? []) : [],
+  );
+
   // L'encart HAUT n'est PAS ici : il appartient à l'en-tête, seule surface qui
   // borde ce bord et qui porte sa propre couleur. Posé sur cette racine, la
   // bande d'état prenait le gris de la page sous un en-tête blanc.
@@ -131,16 +147,17 @@ export function HomeScreen(): React.ReactElement {
           <UpcomingMeetings
             events={upcoming.events}
             now={upcoming.now}
+            coOrganizersAction={(event) => {
+              const slug = slugOf(event);
+              if (slug === null || !administrable.has(slug)) return null;
+              return () =>
+                router.push({
+                  pathname: '/room/[slug]/co-organizers',
+                  params: { slug, title: event.summary },
+                });
+            }}
             onJoin={(event) => {
-              // Le même analyseur que les liens profonds, mais PAS la même
-              // liste d'hôtes. `listKnownHosts()` est l'allowlist de ce qui
-              // arrive du dehors, et elle ne contient que deux instances de
-              // production : sur toute autre, « Rejoindre » quitterait l'app.
-              // Trouvé par un test avant livraison.
-              //
-              // Ici l'évènement vient de l'agenda de la personne, sur SON
-              // instance : c'est cet hôte-là qui fait autorité, et lui seul.
-              const slug = parseMeetingLink(event.meetUrl, allowedHosts);
+              const slug = slugOf(event);
               if (slug !== null) {
                 router.push(`/room/${slug}/prejoin`);
                 return;

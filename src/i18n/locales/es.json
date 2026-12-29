@@ -219,5 +219,8 @@
   "participants.report": "Denunciar",
   "report.subject": "Twake Visio: denunciar a un participante",
   "report.body": "Participante: {{name}}\nReunión: {{meeting}}\nReferencia: {{id}}\n\nQué ha pasado:\n",
-  "report.noMailApp": "No hay ninguna aplicación de correo. Escriba a support@twake.app"
+  "report.noMailApp": "No hay ninguna aplicación de correo. Escriba a support@twake.app",
+  "coOrganizers.help": "Un coorganizador puede expulsar a un participante y cambiar los ajustes de la reunión, incluso si usted no está. Twake Visio no le avisa. Si ya está en la reunión, debe salir y volver a entrar.",
+  "coOrganizers.noAccount": "No se encontró a nadie. La persona debe haber iniciado sesión en Twake Visio al menos una vez.",
+  "coOrganizers.remove": "Quitar"
 }
