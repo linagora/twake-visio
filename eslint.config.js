@@ -66,6 +66,8 @@ const nodeBuiltinNames = [
 ];
 const NODE_BUILTIN_MESSAGE =
   'Node.js builtins are not available in React Native and fail at runtime. Only __mocks__/ test doubles (never bundled into the app) may import them.';
+const STATUS_BAR_MESSAGE =
+  'iOS silently ignores it since React Native 0.88, and no test can tell. Render LightStatusBar from src/ui/lightStatusBar instead.';
 
 module.exports = defineConfig([
   expoConfig,
@@ -114,7 +116,11 @@ module.exports = defineConfig([
       'no-restricted-imports': [
         'error',
         {
-          paths: nodeBuiltinNames.map((name) => ({ name, message: NODE_BUILTIN_MESSAGE })),
+          paths: [
+            ...nodeBuiltinNames.map((name) => ({ name, message: NODE_BUILTIN_MESSAGE })),
+            { name: 'expo-status-bar', message: STATUS_BAR_MESSAGE },
+            { name: 'react-native', importNames: ['StatusBar'], message: STATUS_BAR_MESSAGE },
+          ],
           patterns: [{ group: ['node:*'], message: NODE_BUILTIN_MESSAGE }],
         },
       ],
