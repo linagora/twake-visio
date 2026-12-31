@@ -233,6 +233,17 @@ those are the bounded reason above, and they are never executed in a native buil
 Install with `npx expo install`, never `npm install`, so the version matches the Expo
 SDK instead of being whatever was published last.
 
+## `patches/` carries fixes that upstream has not released yet
+
+`patch-package` applies them after every install. On Android an Expo module ships
+already compiled, in its `local-maven-repo`: a patch to its sources then changes
+**nothing, silently**, unless `package.json` also lists the module under
+`expo.autolinking.android.buildFromSource`. `patches/prebuiltModules.spec.ts` guards it.
+
+| Patch              | Without it                                                                                                                                       | Drop it when                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `expo-web-browser` | after an update or a kill of the app while a sign-in page is open, the next sign-in comes back at once as cancelled, or shows the page left open | [expo#53580](https://github.com/expo/expo/pull/53580) is installed |
+
 ## Commit subject case
 
 `@commitlint/config-conventional` forbids sentence-case subjects by default, which
