@@ -219,6 +219,8 @@
   "join.or": "o",
   "join.otherServer": "¿Otro servidor?",
   "prejoin.acceptTerms": "Al unirse, acepta las condiciones de uso",
+  "prejoin.missing": "No existe ninguna reunión con este código. Compruébelo o cree la reunión.",
+  "prejoin.createMissing": "Crear la reunión",
   "participants.hide": "Ocultar para mí",
   "participants.unhide": "Mostrar de nuevo",
   "participants.hidden": "Usted oculta a esta persona",

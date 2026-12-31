@@ -9,6 +9,7 @@ import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } fr
 import { ActivityIndicator, Button } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isRoomCode } from 'src/api/roomCode';
 import { fetchRoom, joinRoom, type JoinOutcome } from 'src/api/rooms';
 import type { ApiError, ApiResult } from 'src/api/types';
 import { endGuestSession, rememberGuestName } from 'src/auth/guest';
@@ -29,6 +30,7 @@ import {
 } from 'src/call/backgroundEffect';
 import { AudioOutputSheet } from 'src/screens/room/audioOutputControl';
 import { EffectsSheet } from 'src/screens/room/effectsSheet';
+import { MissingRoom } from 'src/screens/room/missingRoom';
 import { useAudioOutput } from 'src/screens/room/useAudioOutput';
 import { InitialsAvatar } from 'src/ui/initialsAvatar';
 import { readPreferences } from 'src/settings/preferences';
@@ -418,6 +420,28 @@ export function PrejoinScreen(): React.ReactElement {
   // L'échec passe AVANT l'attente : un échec à la lecture laisse
   // `room === null`, et tester l'attente d'abord rendrait le sablier pour
   // toujours, ce qui est exactement le défaut corrigé ici.
+  //
+  // Seul un compte peut créer la réunion qui manque, et seulement sous un code
+  // que le client web accepte : toute autre adresse y resterait injoignable.
+  if (
+    failure === 'error.notFound' &&
+    visitor?.kind === 'account' &&
+    slug !== undefined &&
+    isRoomCode(slug)
+  ) {
+    return (
+      <MissingRoom
+        account={visitor.account}
+        code={slug}
+        onExit={handleExit}
+        onRoomReady={(created) => {
+          setRoom(created);
+          setFailure(null);
+        }}
+      />
+    );
+  }
+
   if (failure !== null) {
     return (
       <View style={[styles.errorRoot, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>

@@ -219,6 +219,8 @@
   "join.or": "ou",
   "join.otherServer": "Autre serveur ?",
   "prejoin.acceptTerms": "En rejoignant, vous acceptez les conditions d'utilisation",
+  "prejoin.missing": "Aucune réunion n'existe avec ce code. Vérifiez-le, ou créez la réunion.",
+  "prejoin.createMissing": "Créer la réunion",
   "participants.hide": "Masquer pour moi",
   "participants.unhide": "Afficher de nouveau",
   "participants.hidden": "Vous masquez cette personne",

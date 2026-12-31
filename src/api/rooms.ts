@@ -163,13 +163,34 @@ export async function createRoom(
   account: Account,
   input: { name: string; accessLevel: AccessLevel },
 ): Promise<ApiResult<Room>> {
+  return await postRoom(account, generateRoomCode(), input.accessLevel);
+}
+
+async function postRoom(
+  account: Account,
+  code: string,
+  accessLevel: AccessLevel,
+): Promise<ApiResult<Room>> {
   const result = await authedFetch<RawRoom>(account, '/api/v1.0/rooms/', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: generateRoomCode(), access_level: input.accessLevel }),
+    body: JSON.stringify({ name: code, access_level: accessLevel }),
   });
   if (!result.ok) return result;
   return { ok: true, value: toRoom(result.value) };
+}
+
+// La réunion d'un lien qui existait avant elle, celui d'un rendez-vous par
+// exemple : le code est celui du lien. S'il est déjà pris, c'est que quelqu'un
+// d'autre vient de la créer, et c'est alors elle qu'on rend.
+export async function createRoomWithCode(
+  account: Account,
+  input: { code: string; accessLevel: AccessLevel },
+): Promise<ApiResult<Room>> {
+  const result = await postRoom(account, input.code, input.accessLevel);
+  const isTaken =
+    !result.ok && result.error.kind === 'validation' && result.error.fields.slug !== undefined;
+  return isTaken ? await fetchRoom({ kind: 'account', account }, input.code) : result;
 }
 
 // perform_create n'attribue le rôle owner qu'au créateur. Sans cet appel, la

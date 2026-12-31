@@ -1,6 +1,6 @@
 import * as crypto from 'expo-crypto';
 
-import { generateRoomCode } from 'src/api/roomCode';
+import { generateRoomCode, isRoomCode } from 'src/api/roomCode';
 
 // Le motif que le routeur du client web exige, recopié de son bundle.
 const WEB_PATTERN = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
@@ -59,4 +59,17 @@ describe('generateRoomCode', () => {
     // par lettre gaspillerait de l'entropie et ralentirait sans raison.
     expect(spy).toHaveBeenCalledTimes(1);
   });
+});
+
+describe('isRoomCode', () => {
+  it('reconnaît le code que le client web accepte', () => {
+    expect(isRoomCode('abc-defg-hij')).toBe(true);
+  });
+
+  it.each(['reunion', 'abc-defg-hijk', 'x-abc-defg-hij', 'ABC-DEFG-HIJ', 'ab1-defg-hij', ''])(
+    'refuse « %s »',
+    (slug) => {
+      expect(isRoomCode(slug)).toBe(false);
+    },
+  );
 });

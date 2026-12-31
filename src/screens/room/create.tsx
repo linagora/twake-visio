@@ -86,7 +86,7 @@ const ACCESS_LEVELS = ['public', 'trusted', 'restricted'] as const;
 
 // Chaque niveau est énoncé par sa conséquence, jamais par son seul nom : « trusted »
 // ne dit pas à l'organisateur que ses invités externes resteront à la porte.
-const ACCESS_COPY: Readonly<Record<AccessLevel, TextKey>> = {
+export const ACCESS_COPY: Readonly<Record<AccessLevel, TextKey>> = {
   public: 'room.accessPublic',
   trusted: 'room.accessTrusted',
   restricted: 'room.accessRestricted',
