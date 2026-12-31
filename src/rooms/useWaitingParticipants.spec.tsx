@@ -320,18 +320,55 @@ describe('useWaitingParticipants, à l’écoute des arrivées', () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
+  // Meet refuse aussi quand il n'a pas pu vérifier que l'on est dans la réunion,
+  // et n'annonce chaque personne qu'une fois : s'arrêter là la laisserait à la
+  // porte sans que personne le sache.
+  it('redemande après un refus isolé', async () => {
+    jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValueOnce({ ok: false, error: { kind: 'forbidden' } })
+      .mockResolvedValue({ ok: true, value: [ADA] });
+    const { source } = knocks();
+    const { result } = await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+
+    await tick();
+    await tick();
+
+    expect(result.current.waiting).toEqual([ADA]);
+  });
+
   // Un Meet qui réserve l'admission aux organisateurs refuse à chaque fois.
-  it('n’insiste pas après un refus', async () => {
+  it('cesse d’insister au troisième refus de suite, sauf si l’on frappe', async () => {
     const list = jest
       .spyOn(participants, 'listWaitingParticipants')
       .mockResolvedValue({ ok: false, error: { kind: 'forbidden' } });
-    const { source } = knocks();
+    const { source, knock } = knocks();
     await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
 
-    await tick();
-    await tick();
+    for (let i = 0; i < 5; i += 1) await tick();
+    expect(list).toHaveBeenCalledTimes(3);
 
-    expect(list).toHaveBeenCalledTimes(1);
+    knock();
+    for (let i = 0; i < 3; i += 1) await tick();
+    expect(list).toHaveBeenCalledTimes(4);
+  });
+
+  it('oublie les refus dès que le serveur répond', async () => {
+    const refusal: WaitingResult = { ok: false, error: { kind: 'forbidden' } };
+    const list = jest.spyOn(participants, 'listWaitingParticipants');
+    list
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValueOnce({ ok: true, value: [ADA] })
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValue({ ok: true, value: [ADA] });
+    const { source } = knocks();
+    const { result } = await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+
+    for (let i = 0; i < 6; i += 1) await tick();
+
+    expect(result.current.waiting).toEqual([ADA]);
   });
 
   // La réponse partie AVANT le coup frappé ne sait rien de cette personne.

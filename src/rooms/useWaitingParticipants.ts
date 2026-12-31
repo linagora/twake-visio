@@ -15,6 +15,10 @@ import { mergeWaiting, withoutParticipant } from 'src/rooms/waitingQueue';
 // devant une porte sans savoir si on l'a entendu.
 const WAITING_POLL_MS = 5000;
 
+// Meet refuse aussi quand il n'a pas pu vérifier que l'on est dans la réunion :
+// un refus seul ne dit donc pas que l'on n'a pas le droit d'admettre.
+const MAX_REFUSALS = 3;
+
 export type WaitingParticipants = {
   readonly waiting: readonly WaitingParticipant[];
   // Rend le résultat du réseau plutôt que de l'avaler : `ApiResult<void>`
@@ -35,8 +39,8 @@ function isRefusal(error: ApiError): boolean {
 
 /**
  * Sans `onKnock`, le serveur est interrogé à chaque tour : c'est la voie de qui
- * modère. Avec, il l'est une fois à l'entrée, puis seulement quand quelqu'un
- * frappe et tant qu'il attend : tout un salon peut écouter sans le marteler.
+ * modère. Avec, il l'est à l'entrée, puis seulement quand quelqu'un frappe et
+ * tant qu'il attend : tout un salon peut écouter sans le marteler.
  */
 export function useWaitingParticipants(
   account: Account,
@@ -52,6 +56,7 @@ export function useWaitingParticipants(
     // Un coup frappé attend le tour suivant au lieu de partir aussitôt : une
     // rafale d'annonces ne fait jamais plus d'une requête par tour.
     let due = true;
+    let refusals = 0;
     const stopListening = onKnock?.(() => {
       due = true;
     });
@@ -75,10 +80,13 @@ export function useWaitingParticipants(
         .then((result) => {
           if (stopped || seq !== latestSeq) return;
           if (result.ok) {
+            refusals = 0;
             setWaiting((current) => mergeWaiting(current, result.value));
             if (result.value.length > 0) due = true;
           } else if (isRefusal(result.error)) {
             setWaiting([]);
+            refusals += 1;
+            if (refusals < MAX_REFUSALS) due = true;
           } else {
             due = true;
           }
