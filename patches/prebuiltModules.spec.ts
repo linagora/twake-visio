@@ -1,12 +1,6 @@
-import packageJson from '../package.json';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
-// Node n'est pas dans les types du projet, parce que l'application n'y a pas
-// accès : ce test est le seul à en avoir besoin.
-const { existsSync, readdirSync, readFileSync } = jest.requireActual<{
-  existsSync(path: string): boolean;
-  readdirSync(path: string): readonly string[];
-  readFileSync(path: string, encoding: 'utf8'): string;
-}>('fs');
+import packageJson from '../package.json';
 
 const ROOT = `${__dirname}/..`;
 
