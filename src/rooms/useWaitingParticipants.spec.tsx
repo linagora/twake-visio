@@ -39,8 +39,8 @@ describe('useWaitingParticipants', () => {
     await render(<Probe enabled={false} />);
     await tick();
 
-    // Un salon public n'a pas de salle d'attente, et une personne sans
-    // privilège se ferait refuser : interroger serait du bruit garanti.
+    // Un salon public n'a pas de salle d'attente, et le serveur refuserait qui
+    // n'a pas le droit d'admettre : interroger serait du bruit garanti.
     expect(list).not.toHaveBeenCalled();
   });
 
