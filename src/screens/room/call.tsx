@@ -281,6 +281,7 @@ export function CallScreen(): React.ReactElement {
   // qu'une fois connecté — le démarrer à l'ouverture ferait afficher un
   // minuteur pendant la négociation, alors que la réunion n'a pas commencé.
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const connectedAt = useRef<number | null>(null);
 
   // Sans visiteur — ni compte ni session invité —, il n'y a pas de jeton à
   // demander. L'état de départ le dit dès le premier rendu : le poser depuis
@@ -666,8 +667,11 @@ export function CallScreen(): React.ReactElement {
 
   useEffect(() => {
     if (!connected) return;
+    // Lue à l'horloge, et non additionnée tic par tic : Android suspend les
+    // minuteries d'une application quittée, et la durée perdait ce temps-là.
+    const start = (connectedAt.current ??= Date.now());
     const timer = setInterval(() => {
-      setElapsedSeconds((previous) => previous + 1);
+      setElapsedSeconds((Date.now() - start) / 1000);
     }, 1000);
     return () => {
       clearInterval(timer);

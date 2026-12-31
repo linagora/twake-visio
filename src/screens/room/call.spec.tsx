@@ -3581,6 +3581,53 @@ describe('CallScreen — le chat', () => {
       expect(screen.getByTestId('call-header-title')).toHaveTextContent('Point hebdo');
     });
 
+    describe('la durée', () => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      async function letSecondsPass(seconds: number): Promise<void> {
+        await act(async () => {
+          jest.advanceTimersByTime(seconds * 1000);
+        });
+      }
+
+      it("avance d'une seconde à la fois", async () => {
+        await renderCall();
+        expect(screen.getByTestId('call-header-timer')).toHaveTextContent('00:00');
+
+        await letSecondsPass(3);
+
+        expect(screen.getByTestId('call-header-timer')).toHaveTextContent('00:03');
+      });
+
+      // Android suspend les minuteries d'une application quittée : l'horloge
+      // avance, aucun tic ne tombe.
+      it('compte le temps passé hors de l’application', async () => {
+        await renderCall();
+        jest.setSystemTime(Date.now() + 60_000);
+
+        await letSecondsPass(1);
+
+        expect(screen.getByTestId('call-header-timer')).toHaveTextContent('01:01');
+      });
+
+      it('ne repart pas de zéro après une reconnexion', async () => {
+        await renderCall();
+        await letSecondsPass(3);
+
+        await publish({ status: 'reconnecting' });
+        await publish({ status: 'connected' });
+        await letSecondsPass(1);
+
+        expect(screen.getByTestId('call-header-timer')).toHaveTextContent('00:04');
+      });
+    });
+
     it('compte les personnes présentes', async () => {
       await renderCall();
 

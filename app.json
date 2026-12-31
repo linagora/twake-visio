@@ -3,7 +3,7 @@
     "name": "Twake Visio",
     "slug": "twake-visio",
     "scheme": "twakevisio",
-    "version": "0.12.1",
+    "version": "1.0.0",
     "icon": "./assets/icon.png",
     "orientation": "default",
     "locales": {
@@ -48,6 +48,7 @@
       ],
       "expo-font",
       "./plugins/withAndroidReleaseSigning",
+      "./plugins/withAndroid7Certificate",
       "./plugins/withLatestLink",
       [
         "expo-notifications",
