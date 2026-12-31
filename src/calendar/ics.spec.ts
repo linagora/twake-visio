@@ -95,6 +95,38 @@ describe('readEvents', () => {
     expect(readEvents(cancelled).map((e) => e.summary)).toEqual(['Point quotidien']);
   });
 
+  describe('la réponse de la personne', () => {
+    const MINE = ['alice@example.org', 'am@example.org'];
+    // La seconde date seulement porte des invités.
+    const titlesWith = (...guests: readonly string[]): readonly string[] =>
+      readEvents(
+        EXPANDED.replace('STATUS:TENTATIVE', ['STATUS:TENTATIVE', ...guests].join('\n')),
+        MINE,
+      ).map((e) => e.summary);
+
+    it.each([
+      ['à son adresse', 'ATTENDEE;PARTSTAT=DECLINED;CN=Alice:mailto:alice@example.org'],
+      ['à une autre de ses adresses', 'ATTENDEE;PARTSTAT=DECLINED:mailto:am@example.org'],
+      ['quelle que soit la casse', 'ATTENDEE;PARTSTAT=declined:MAILTO:Alice@Example.org'],
+      [
+        'même si son nom contient un deux-points',
+        'ATTENDEE;CN="Martin: Alice";PARTSTAT=DECLINED:mailto:alice@example.org',
+      ],
+    ])('écarte la date refusée %s, et garde les autres', (_label, declined) => {
+      expect(titlesWith('ATTENDEE;PARTSTAT=ACCEPTED:mailto:bob@example.org', declined)).toEqual([
+        'Point quotidien',
+      ]);
+    });
+
+    it.each([
+      ['acceptée', 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:alice@example.org'],
+      ['restée sans réponse', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:alice@example.org'],
+      ["refusée par quelqu'un d'autre", 'ATTENDEE;PARTSTAT=DECLINED:mailto:bob@example.org'],
+    ])('garde une réunion %s', (_label, guest) => {
+      expect(titlesWith(guest)).toEqual(['Point quotidien', 'Point déplacé']);
+    });
+  });
+
   it("ne prend pas le texte d'un rappel pour celui de la réunion", () => {
     // Un VALARM vit DANS le VEVENT, avec ses propres SUMMARY, DESCRIPTION et
     // DURATION. Placé ici avant la description de la réunion : ce qui le suit

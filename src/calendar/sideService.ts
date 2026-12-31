@@ -82,6 +82,17 @@ function readUserId(raw: unknown): string | null {
   return raw._id;
 }
 
+// Toutes les adresses de la personne, en minuscules : une invitation refusée
+// porte celle où elle l'a reçue.
+function readAddresses(raw: unknown): readonly string[] {
+  if (typeof raw !== 'object' || raw === null) return [];
+  const preferred: unknown = 'preferredEmail' in raw ? raw.preferredEmail : null;
+  const emails: unknown = 'emails' in raw ? raw.emails : null;
+  return [preferred, ...(Array.isArray(emails) ? (emails as readonly unknown[]) : [])]
+    .filter((address) => typeof address === 'string')
+    .map((address) => address.toLowerCase());
+}
+
 function readCalendarPaths(raw: unknown): readonly string[] {
   if (typeof raw !== 'object' || raw === null || !('_embedded' in raw)) return [];
   const embedded = raw._embedded;
@@ -123,12 +134,12 @@ function unescapeXml(value: string): string {
     .replace(/&amp;/g, '&');
 }
 
-function readReport(xml: string): readonly CalendarEvent[] {
+function readReport(xml: string, mine: readonly string[]): readonly CalendarEvent[] {
   const events: CalendarEvent[] = [];
   CALENDAR_DATA.lastIndex = 0;
   let match = CALENDAR_DATA.exec(xml);
   while (match !== null) {
-    events.push(...readEvents(unescapeXml(match[1] ?? '')));
+    events.push(...readEvents(unescapeXml(match[1] ?? ''), mine));
     match = CALENDAR_DATA.exec(xml);
   }
   return events;
@@ -138,6 +149,7 @@ async function fetchReport(
   url: string,
   token: string,
   body: string,
+  mine: readonly string[],
 ): Promise<readonly CalendarEvent[]> {
   const response = await fetch(url, {
     method: 'REPORT',
@@ -150,7 +162,7 @@ async function fetchReport(
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
   if (!response.ok) throw httpError(url, response.status);
-  return readReport(await response.text());
+  return readReport(await response.text(), mine);
 }
 
 /**
@@ -173,8 +185,10 @@ export async function fetchUpcoming(
   token: string,
   now: number,
 ): Promise<readonly CalendarEvent[]> {
-  const userId = readUserId(await getJson(`${base}/api/user`, token));
+  const user = await getJson(`${base}/api/user`, token);
+  const userId = readUserId(user);
   if (userId === null) throw new Error(`${base}/api/user: aucun identifiant`);
+  const mine = readAddresses(user);
 
   const paths = readCalendarPaths(
     await getJson(`${base}/dav/calendars/${userId}.json?personal=true`, token),
@@ -187,7 +201,7 @@ export async function fetchUpcoming(
   const perCalendar = await Promise.all(
     paths.map(async (path) => {
       try {
-        return await fetchReport(`${base}${path}`, token, body);
+        return await fetchReport(`${base}${path}`, token, body, mine);
       } catch (error: unknown) {
         failures.push(error);
         return [];

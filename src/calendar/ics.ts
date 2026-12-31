@@ -38,19 +38,18 @@ function unfold(ics: string): readonly string[] {
 
 type Property = { readonly name: string; readonly params: string; readonly value: string };
 
-// Le PREMIER deux-points sépare le nom et ses paramètres de la valeur. Un
-// découpage plus naïf casserait sur `ORGANIZER;CN=…:mailto:…`, présent dans
-// tous les évènements réels, dont la valeur contient elle-même un deux-points.
+// Le premier deux-points HORS GUILLEMETS sépare le nom et ses paramètres de la
+// valeur. Un découpage plus naïf casserait sur `ORGANIZER;CN=…:mailto:…`, présent
+// dans tous les évènements réels, dont la valeur contient elle-même un
+// deux-points, et sur un invité dont le nom en porte un, que la RFC 5545 §3.2
+// oblige à mettre entre guillemets.
+const PROPERTY = /^([^:;]*)(?:;((?:"[^"]*"|[^":])*))?:([\s\S]*)$/;
+
 function readProperty(line: string): Property | null {
-  const colon = line.indexOf(':');
-  if (colon < 0) return null;
-  const head = line.slice(0, colon);
-  const semicolon = head.indexOf(';');
-  return {
-    name: (semicolon < 0 ? head : head.slice(0, semicolon)).toUpperCase(),
-    params: semicolon < 0 ? '' : head.slice(semicolon + 1),
-    value: line.slice(colon + 1),
-  };
+  const match = PROPERTY.exec(line);
+  if (match === null) return null;
+  const [, name = '', params = '', value = ''] = match;
+  return { name: name.toUpperCase(), params, value };
 }
 
 // Le décalage d'un fuseau NOMMÉ à un instant donné, en seconde.
@@ -172,9 +171,16 @@ function urlsIn(text: string): readonly string[] {
 const MEETING_LINK =
   /^https:\/\/(?:teams\.microsoft\.com\/(?:l\/meetup-join|meet)\/|[^/]*zoom\.us\/j\/|[^/]+\/[a-z]{3}-[a-z]{4}-[a-z]{3}(?:[?#]|$))/;
 
+// Un invité et sa réponse : `ATTENDEE;PARTSTAT=DECLINED;CN=…:mailto:alice@…`.
+function isDeclinedBy(guest: Property, mine: readonly string[]): boolean {
+  if (!/(?:^|;)PARTSTAT=DECLINED(?:;|$)/i.test(guest.params)) return false;
+  return mine.includes(guest.value.replace(/^mailto:/i, '').toLowerCase());
+}
+
 /**
  * Les réunions d'un contenu iCalendar : une par `VEVENT` qui porte un lien de
- * visioconférence et n'est pas annulé.
+ * visioconférence, n'est pas annulé, et que la personne n'a pas refusé. `mine`
+ * porte ses adresses, en minuscules : l'agenda garde une réunion refusée.
  *
  * Une série dépliée par le serveur arrive en PLUSIEURS `VEVENT`, un par date.
  *
@@ -183,7 +189,7 @@ const MEETING_LINK =
  * `DTSTART`, ancrés en 1970, et un rappel (`VALARM`) ses `SUMMARY`,
  * `DESCRIPTION` et `DURATION`.
  */
-export function readEvents(ics: string): readonly CalendarEvent[] {
+export function readEvents(ics: string, mine: readonly string[] = []): readonly CalendarEvent[] {
   const events: CalendarEvent[] = [];
   // Les propriétés du `VEVENT` en cours, `null` en dehors.
   let properties: Property[] | null = null;
@@ -200,7 +206,7 @@ export function readEvents(ics: string): readonly CalendarEvent[] {
     } else if (property.name === 'END' && nested > 0) {
       nested -= 1;
     } else if (property.name === 'END') {
-      const event = toEvent(properties);
+      const event = toEvent(properties, mine);
       if (event !== null) events.push(event);
       properties = null;
     } else if (nested === 0) {
@@ -211,7 +217,7 @@ export function readEvents(ics: string): readonly CalendarEvent[] {
   return events;
 }
 
-function toEvent(properties: readonly Property[]): CalendarEvent | null {
+function toEvent(properties: readonly Property[], mine: readonly string[]): CalendarEvent | null {
   let uid = '';
   let recurrenceId: string | null = null;
   let summary = '';
@@ -227,6 +233,9 @@ function toEvent(properties: readonly Property[]): CalendarEvent | null {
     switch (property.name) {
       case 'STATUS':
         if (property.value === 'CANCELLED') return null;
+        break;
+      case 'ATTENDEE':
+        if (isDeclinedBy(property, mine)) return null;
         break;
       case 'UID':
         uid = property.value;
