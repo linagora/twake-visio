@@ -33,7 +33,9 @@ type FailureMessage =
   | 'error.unauthorized'
   | 'error.badRequest'
   | 'error.notFound'
-  | 'error.roomDeleted';
+  | 'error.roomDeleted'
+  | 'error.serverTooOld'
+  | 'error.serverError';
 
 // `request-entry` est fait pour être rappelé — « if waiting, refresh timeout
 // to maintain position » — et porte à lui seul l'admission, le refus et le
@@ -84,7 +86,12 @@ function isBadRequest(error: ApiError): boolean {
   return error.kind === 'validation' || (error.kind === 'server' && error.status === 400);
 }
 
+// « Connexion impossible » ne vaut que pour une réponse qui n'est pas ARRIVÉE :
+// dit d'un 5xx, il enverrait chercher une panne de réseau qui n'existe pas. Les
+// mêmes mots que le pré-join (`toPrejoinMessage`), que la personne vient de
+// quitter.
 function computeFailureMessage(error: ApiError): FailureMessage {
+  if (isBadRequest(error)) return 'error.badRequest';
   switch (error.kind) {
     case 'unauthorized':
       return 'error.unauthorized';
@@ -92,10 +99,12 @@ function computeFailureMessage(error: ApiError): FailureMessage {
       return 'error.notFound';
     case 'gone':
       return 'error.roomDeleted';
+    case 'missing-route':
+      return 'error.serverTooOld';
+    case 'server':
+      return 'error.serverError';
     default:
-      // La réponse est ARRIVÉE : « connexion impossible » enverrait chercher
-      // une panne de réseau qui n'existe pas.
-      return isBadRequest(error) ? 'error.badRequest' : 'error.network';
+      return 'error.network';
   }
 }
 
