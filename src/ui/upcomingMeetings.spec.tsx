@@ -39,6 +39,7 @@ function renderPanel(
     readonly coOrganizersAction?: (e: CalendarEvent) => (() => void) | null;
     readonly onJoin?: (e: CalendarEvent) => void;
     readonly onOpenEvent?: (e: CalendarEvent) => void;
+    readonly serverOf?: (e: CalendarEvent) => string | null;
   } = {},
 ): Promise<unknown> {
   return render(
@@ -48,6 +49,7 @@ function renderPanel(
       now={NOW}
       onJoin={handlers.onJoin ?? jest.fn()}
       onOpenEvent={handlers.onOpenEvent ?? jest.fn()}
+      serverOf={handlers.serverOf ?? (() => null)}
     />,
   );
 }
@@ -226,5 +228,19 @@ describe('UpcomingMeetings', () => {
 
     expect(open).toHaveBeenCalledTimes(1);
     expect(onJoin).not.toHaveBeenCalled();
+  });
+
+  it('dit où mène une réunion tenue ailleurs, et rien pour les autres', async () => {
+    await renderPanel([event('a', NOW + HOUR), event('b', NOW + 2 * HOUR)], {
+      serverOf: (e) => (e.uid === 'b' ? 'us05web.zoom.us' : null),
+    });
+
+    expect(screen.queryByTestId('upcoming-server-a')).toBe(null);
+    const server = screen.getByTestId('upcoming-server-b');
+    expect(server).toHaveTextContent('us05web.zoom.us');
+    expect(server).toHaveStyle({ color: tokens.color.textSecondary });
+    // D'un nom trop long, c'est la FIN qui reste : elle dit à qui il est.
+    expect(server).toHaveProp('ellipsizeMode', 'head');
+    expect(server).toHaveProp('numberOfLines', 1);
   });
 });

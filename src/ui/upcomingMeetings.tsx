@@ -18,6 +18,8 @@ type Props = {
   readonly coOrganizersAction: (event: CalendarEvent) => (() => void) | null;
   readonly onJoin: (event: CalendarEvent) => void;
   readonly onOpenEvent: (event: CalendarEvent) => void;
+  // Le serveur d'une réunion tenue ailleurs, `null` pour celles de l'instance.
+  readonly serverOf: (event: CalendarEvent) => string | null;
 };
 
 /**
@@ -38,6 +40,7 @@ export function UpcomingMeetings({
   coOrganizersAction,
   onJoin,
   onOpenEvent,
+  serverOf,
 }: Props): React.ReactElement {
   const { t } = useTranslation();
 
@@ -56,6 +59,7 @@ export function UpcomingMeetings({
             const label = whenLabel(relative);
             const key = occurrenceKey(event);
             const openCoOrganizers = coOrganizersAction(event);
+            const server = serverOf(event);
 
             return (
               <View
@@ -79,6 +83,18 @@ export function UpcomingMeetings({
                       {t(label.key, label.params)}
                     </Text>
                   </View>
+                  {/* Avant d'appuyer sur « Rejoindre », qui quitte l'application.
+                      D'un nom trop long, on garde la FIN : elle dit à qui il est. */}
+                  {server === null ? null : (
+                    <Text
+                      ellipsizeMode="head"
+                      numberOfLines={1}
+                      style={styles.relative}
+                      testID={`upcoming-server-${key}`}
+                    >
+                      {server}
+                    </Text>
+                  )}
                   {openCoOrganizers === null ? null : (
                     <Pressable
                       accessibilityRole="button"

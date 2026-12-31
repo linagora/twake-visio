@@ -10,7 +10,7 @@ import type { CalendarEvent } from 'src/calendar/ics';
 import { useUpcomingMeetings } from 'src/calendar/useUpcoming';
 import { calendarEventUrl } from 'src/calendar/webCalendar';
 import { DEFAULT_SERVER_URL } from 'src/constants';
-import { agendaHosts, parseMeetingLink } from 'src/navigation/deepLinks';
+import { agendaHosts, parseMeetingLink, serverOfLink } from 'src/navigation/deepLinks';
 import { useAdministrableRooms } from 'src/rooms/useAdministrableRooms';
 import { JoinSheet } from 'src/screens/joinSheet';
 import { ActionCard } from 'src/ui/actionCard';
@@ -147,6 +147,7 @@ export function HomeScreen(): React.ReactElement {
           <UpcomingMeetings
             events={upcoming.events}
             now={upcoming.now}
+            serverOf={(event) => (slugOf(event) === null ? serverOfLink(event.meetUrl) : null)}
             coOrganizersAction={(event) => {
               const slug = slugOf(event);
               if (slug === null || !administrable.has(slug)) return null;

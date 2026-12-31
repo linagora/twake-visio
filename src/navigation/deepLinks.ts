@@ -179,3 +179,27 @@ export function agendaHosts(serverUrl: string): readonly string[] {
     return [];
   }
 }
+
+// Là où un navigateur lit le serveur : après `https:` et ses barres, jusqu'au
+// chemin, à la question ou à l'ancre.
+const AUTHORITY = /^https?:[/\\]*([^/\\?#]*)/i;
+
+/**
+ * Le serveur où mène un lien, à MONTRER avant de l'ouvrir : n'importe qui peut
+ * envoyer une invitation.
+ *
+ * Pas `new URL` : celui de React Native cherche le `@` dans TOUT le lien, et dit
+ * « meet.linagora.com » de `https://ailleurs.example/@meet.linagora.com/…`.
+ * Mesuré le 2026-12-31, voir « Jest et l'application n'exécutent PAS le même
+ * `URL` » dans `AGENTS.md`.
+ *
+ * Hors de l'ASCII, une lettre devient « ? » : un « е » cyrillique donnerait un
+ * nom identique à l'œil à celui d'un autre serveur.
+ */
+export function serverOfLink(url: string): string {
+  const authority = AUTHORITY.exec(url)?.[1] ?? '';
+  return authority
+    .slice(authority.lastIndexOf('@') + 1)
+    .toLowerCase()
+    .replace(/[^\x20-\x7e]/g, '?');
+}
