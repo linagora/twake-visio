@@ -164,19 +164,23 @@ describe('LobbyScreen', () => {
     expect(screen.queryByTestId('lobby-loading')).toBe(null);
   });
 
-  it('ne présente pas un rejet du serveur comme une absence de modérateur', async () => {
-    jest
-      .spyOn(rooms, 'requestEntry')
-      .mockResolvedValue({ ok: false, error: { kind: 'server', status: 502 } });
+  // La réponse est arrivée : « connexion impossible » enverrait chercher une
+  // panne de réseau qui n'existe pas. Seul un 400 se dit « requête refusée ».
+  it.each([
+    ['une panne du serveur', { kind: 'server', status: 502 }, 'error.serverError'],
+    ['un serveur qui limite les demandes', { kind: 'server', status: 429 }, 'error.serverError'],
+    ['une page qui n’est pas de Meet', { kind: 'missing-route' }, 'error.serverError'],
+    ['un refus de la demande', { kind: 'server', status: 400 }, 'error.badRequest'],
+    ['un refus motivé', { kind: 'validation', fields: { username: ['x'] } }, 'error.badRequest'],
+  ] as const)('ne prend pas %s pour une panne de réseau', async (_label, error, message) => {
+    jest.spyOn(rooms, 'requestEntry').mockResolvedValue({ ok: false, error });
 
     await render(<LobbyScreen />);
 
     await waitFor(() => {
-      expect(screen.getByTestId('lobby-error')).toBeTruthy();
+      expect(screen.getByTestId('lobby-error')).toHaveTextContent(message);
     });
     expect(screen.queryByTestId('lobby-no-moderator')).toBe(null);
-    // Seul un 400 se dit « requête refusée » : un 502 n'en est pas un.
-    expect(screen.queryByText('error.badRequest')).toBe(null);
   });
 
   it('invite à se reconnecter quand la session a expiré', async () => {

@@ -114,10 +114,23 @@ describe('useInterruptionRecovery', () => {
   // qui distingue ce cas du piège documenté sur `import * as RN` — là, `spyOn`
   // redéfinit la propriété sur une COPIE de namespace que le composant ne lit
   // jamais.
+  //
+  // Mais dans le préréglage Jest cette méthode est déjà un `jest.fn`, que
+  // `jest.spyOn` rend tel quel : `jest.restoreAllMocks()` n'a donc rien à
+  // restaurer, et le bouchon fuirait vers les tests suivants. Il est rendu à la
+  // main. `mockImplementationOnce`, le choix de `lobby.spec.tsx`, ne convient
+  // pas ici : le crochet se réabonne quand l'objectif change.
+  const addEventListener = jest.mocked(AppState.addEventListener);
+  const presetImplementation = addEventListener.getMockImplementation();
+
+  afterEach(() => {
+    addEventListener.mockImplementation(presetImplementation);
+  });
+
   function captureListener(): { emit: (status: AppStateStatus) => void; remove: jest.Mock } {
     const remove = jest.fn();
     let listener: ((status: AppStateStatus) => void) | null = null;
-    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, handler) => {
+    addEventListener.mockImplementation((_type, handler) => {
       listener = handler as (status: AppStateStatus) => void;
       return { remove } as unknown as ReturnType<typeof AppState.addEventListener>;
     });

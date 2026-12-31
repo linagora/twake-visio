@@ -67,7 +67,7 @@ describe('journal des réunions', () => {
 
   describe('le plafond', () => {
     // Sans plafond, MMKV croît sans fin sur un appareil de longue vie. Même
-    // réflexe que `MAX_ROOM_PAGES` dans `src/api/rooms.ts:57`.
+    // réflexe que `MAX_ROOM_PAGES` dans `src/api/rooms.ts`.
     it('ne dépasse jamais MAX_VISITS entrées', () => {
       for (let index = 0; index < MAX_VISITS + 10; index += 1) {
         rememberVisit(`salon-${index}`, `Salon ${index}`, index);

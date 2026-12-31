@@ -33,7 +33,8 @@ type FailureMessage =
   | 'error.unauthorized'
   | 'error.badRequest'
   | 'error.notFound'
-  | 'error.roomDeleted';
+  | 'error.roomDeleted'
+  | 'error.serverError';
 
 // `request-entry` est fait pour être rappelé — « if waiting, refresh timeout
 // to maintain position » — et porte à lui seul l'admission, le refus et le
@@ -84,18 +85,31 @@ function isBadRequest(error: ApiError): boolean {
   return error.kind === 'validation' || (error.kind === 'server' && error.status === 400);
 }
 
-function computeFailureMessage(error: ApiError): FailureMessage {
+// « Connexion impossible » ne vaut que pour une réponse qui n'est pas ARRIVÉE :
+// dit d'un 5xx, il enverrait chercher une panne de réseau qui n'existe pas.
+// D'où l'absence de `default` : une cause nouvelle doit trouver ses mots ici.
+//
+// `missing-route` ne dit PAS « trop ancien », contrairement au pré-join : on
+// n'arrive ici qu'après un `join/` réussi, donc ce serveur connaît ces routes.
+// C'est la page d'un intermédiaire.
+//
+// `forbidden` manque exprès : c'est l'attente sans modérateur, pas un échec.
+function computeFailureMessage(error: Exclude<ApiError, { kind: 'forbidden' }>): FailureMessage {
   switch (error.kind) {
+    case 'network':
+      return 'error.network';
     case 'unauthorized':
       return 'error.unauthorized';
     case 'not-found':
       return 'error.notFound';
     case 'gone':
       return 'error.roomDeleted';
-    default:
-      // La réponse est ARRIVÉE : « connexion impossible » enverrait chercher
-      // une panne de réseau qui n'existe pas.
-      return isBadRequest(error) ? 'error.badRequest' : 'error.network';
+    case 'validation':
+      return 'error.badRequest';
+    case 'missing-route':
+      return 'error.serverError';
+    case 'server':
+      return isBadRequest(error) ? 'error.badRequest' : 'error.serverError';
   }
 }
 
