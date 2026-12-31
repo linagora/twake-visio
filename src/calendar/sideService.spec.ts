@@ -29,6 +29,11 @@ describe('sideServiceUrl', () => {
     expect(sideServiceUrl('https://meet')).toBeNull();
   });
 
+  it("rend null pour un serveur à la racine de son domaine : le voisin serait à n'importe qui", () => {
+    // `https://tcalendar-side-service.org` recevrait le jeton de la personne.
+    expect(sideServiceUrl('https://exemple.org')).toBeNull();
+  });
+
   it("rend null sur une URL qui n'en est pas une", () => {
     expect(sideServiceUrl('pas une url')).toBeNull();
   });
