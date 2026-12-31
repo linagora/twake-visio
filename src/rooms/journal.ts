@@ -3,9 +3,7 @@ import { createMMKV } from 'react-native-mmkv';
 // Le journal des réunions rejointes, gardé sur l'appareil.
 //
 // Même motif et même raison que `src/rooms/titles.ts` : `/api/v1.0/rooms/` ne
-// renvoie que `{ id, slug, name, access_level }`, sans aucune date. Le dépôt le
-// dit déjà en `src/screens/home.tsx:50` — « trier par une date qu'on n'a pas
-// vue serait deviner ».
+// renvoie que `{ id, slug, name, access_level }`, sans aucune date.
 //
 // Conséquence assumée, à dire plutôt qu'à masquer : l'historique est celui de
 // CET appareil. Une réunion rejointe depuis le web n'y figure pas.
@@ -25,7 +23,7 @@ export type MeetingVisit = {
   readonly endedAt: number | null;
 };
 
-// Borne de sécurité, même réflexe que `MAX_ROOM_PAGES` (`src/api/rooms.ts:57`).
+// Borne de sécurité, même réflexe que `MAX_ROOM_PAGES` (`src/api/rooms.ts`).
 // Sans plafond, le magasin croît sans fin sur un appareil de longue vie.
 export const MAX_VISITS = 200;
 
