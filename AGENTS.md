@@ -185,7 +185,8 @@ instances, so the twake-mobile-login discovery path does not apply.
 ## Room access level is a product requirement, not a detail
 
 A room creator must not need to be present for the meeting to start. `restricted`
-breaks this outright and `trusted` breaks it for external guests. The creation screen
+breaks this outright. `trusted` breaks it for external guests until someone signed in
+is there to admit them: the creator is not the only one who can. The creation screen
 always states the consequence in plain language, never just the raw level name.
 `perform_create` grants `owner` to the creator alone, so co-organizers must be added
 via `POST /resource-accesses/`.

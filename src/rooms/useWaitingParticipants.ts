@@ -5,7 +5,7 @@ import {
   listWaitingParticipants,
   type WaitingParticipant,
 } from 'src/api/participants';
-import type { ApiResult } from 'src/api/types';
+import type { ApiError, ApiResult } from 'src/api/types';
 import type { Account } from 'src/auth/accounts';
 import { mergeWaiting, withoutParticipant } from 'src/rooms/waitingQueue';
 
@@ -26,15 +26,35 @@ export type WaitingParticipants = {
   readonly answer: (id: string, allow: boolean) => Promise<ApiResult<void>>;
 };
 
+// Prévient quand quelqu'un frappe, et rend de quoi ne plus l'être.
+export type KnockSource = (listener: () => void) => () => void;
+
+function isRefusal(error: ApiError): boolean {
+  return error.kind === 'forbidden' || error.kind === 'unauthorized';
+}
+
+/**
+ * Sans `onKnock`, le serveur est interrogé à chaque tour : c'est la voie de qui
+ * modère. Avec, il l'est une fois à l'entrée, puis seulement quand quelqu'un
+ * frappe et tant qu'il attend : tout un salon peut écouter sans le marteler.
+ */
 export function useWaitingParticipants(
   account: Account,
   roomId: string,
   enabled: boolean,
+  onKnock?: KnockSource,
 ): WaitingParticipants {
   const [waiting, setWaiting] = useState<readonly WaitingParticipant[]>([]);
 
   useEffect(() => {
     if (!enabled) return;
+
+    // Un coup frappé attend le tour suivant au lieu de partir aussitôt : une
+    // rafale d'annonces ne fait jamais plus d'une requête par tour.
+    let due = true;
+    const stopListening = onKnock?.(() => {
+      due = true;
+    });
 
     let stopped = false;
     // `setInterval` relance un appel sans attendre la résolution du
@@ -46,11 +66,22 @@ export function useWaitingParticipants(
     // récemment émis compte : `latestSeq` la désigne.
     let latestSeq = 0;
     const timer = setInterval(() => {
+      if (onKnock !== undefined && !due) return;
+      // Avant le départ de la requête : un coup frappé pendant qu'elle est en
+      // route compte pour le tour suivant, sa réponse ne pouvant rien en dire.
+      due = false;
       const seq = ++latestSeq;
       void listWaitingParticipants(account, roomId)
         .then((result) => {
-          if (stopped || !result.ok || seq !== latestSeq) return;
-          setWaiting((current) => mergeWaiting(current, result.value));
+          if (stopped || seq !== latestSeq) return;
+          if (result.ok) {
+            setWaiting((current) => mergeWaiting(current, result.value));
+            if (result.value.length > 0) due = true;
+          } else if (isRefusal(result.error)) {
+            setWaiting([]);
+          } else {
+            due = true;
+          }
         })
         .catch(() => undefined);
     }, WAITING_POLL_MS);
@@ -58,8 +89,9 @@ export function useWaitingParticipants(
     return () => {
       stopped = true;
       clearInterval(timer);
+      stopListening?.();
     };
-  }, [account, roomId, enabled]);
+  }, [account, roomId, enabled, onKnock]);
 
   const answer = useCallback(
     (id: string, allow: boolean): Promise<ApiResult<void>> => {

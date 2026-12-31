@@ -17,6 +17,7 @@
   "room.accessTrusted": "Chỉ những người đã xác thực mới có thể vào trực tiếp",
   "room.accessRestricted": "Chỉ những người được mời rõ ràng mới có thể vào",
   "room.accessOthersWait": "Những người khác phải chờ người tổ chức có mặt trong cuộc họp cho vào",
+  "room.accessOthersWaitTrusted": "Những người khác phải chờ một người đã xác thực có mặt trong cuộc họp cho vào",
   "room.coOwners": "Đồng tổ chức",
   "room.coOwnerSearch": "Tìm kiếm theo email",
   "room.createFailed": "Không thể tạo cuộc họp",

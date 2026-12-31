@@ -17,6 +17,7 @@
   "room.accessTrusted": "Solo le persone autenticate entrano direttamente",
   "room.accessRestricted": "Solo le persone esplicitamente invitate possono entrare",
   "room.accessOthersWait": "Gli altri attendono che un organizzatore presente nella riunione li ammetta",
+  "room.accessOthersWaitTrusted": "Gli altri attendono che una persona autenticata presente nella riunione li ammetta",
   "room.coOwners": "Co-organizzatori",
   "room.coOwnerSearch": "Cerca per email",
   "room.createFailed": "Non è stato possibile creare la riunione",

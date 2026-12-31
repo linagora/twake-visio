@@ -19,7 +19,8 @@ meet gère les salons et les droits, LiveKit transporte les flux.
 **Avant d'entrer** : un écran de pré-accueil où l'on choisit sa caméra, son
 micro, sa **sortie audio** (écouteur, haut-parleur, casque Bluetooth) et son
 **arrière-plan** avant que quiconque ne vous voie. Un salon fermé place dans une
-salle d'attente jusqu'à ce qu'un organisateur admette.
+salle d'attente jusqu'à ce qu'un organisateur admette. Dans un salon ouvert aux
+personnes authentifiées, l'une d'elles, déjà dans la réunion, peut admettre aussi.
 
 **Pendant la réunion** : grille de participants, épinglage, affichage du
 **partage d'écran** d'un autre participant, **chat**, **réactions**, **main

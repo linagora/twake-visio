@@ -92,6 +92,13 @@ const ACCESS_COPY: Readonly<Record<AccessLevel, TextKey>> = {
   restricted: 'room.accessRestricted',
 };
 
+// Qui fait entrer les autres. Dans un salon `trusted`, toute personne
+// authentifiée déjà dans la réunion le peut : l'organisateur n'a pas à être là.
+const WAIT_COPY: Readonly<Record<Exclude<AccessLevel, 'public'>, TextKey>> = {
+  trusted: 'room.accessOthersWaitTrusted',
+  restricted: 'room.accessOthersWait',
+};
+
 type FailureKey = 'error.network' | 'error.unauthorized' | 'room.nameTaken' | 'room.createFailed';
 
 // Un refus d'autorisation demande une action de la personne, les autres non :
@@ -275,7 +282,7 @@ export function CreateRoomScreen(): React.ReactElement {
 
           {accessLevel !== 'public' ? (
             <HelperText type="info" testID="moderator-warning" visible>
-              {t('room.accessOthersWait')}
+              {t(WAIT_COPY[accessLevel])}
             </HelperText>
           ) : null}
         </View>

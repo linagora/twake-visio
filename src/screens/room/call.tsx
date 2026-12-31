@@ -30,6 +30,7 @@ import { createCallSession } from 'src/call/connection';
 import type { Box } from 'src/call/grid';
 import { handPosition, isHandRaised, otherRaisedHands, raisedHands } from 'src/call/hands';
 import { createHiddenStore, withoutHidden } from 'src/call/hiddenStore';
+import { onKnock } from 'src/call/knocks';
 import {
   applyEffect,
   areEffectsSupported,
@@ -612,23 +613,39 @@ export function CallScreen(): React.ReactElement {
   // `/api/v1.0/rooms//mute-participant/`.
   const roomId = access?.room.id ?? null;
 
-  // Les trois gardes réunies : un salon public n'a pas de salle d'attente,
-  // sans privilège le serveur refuserait la requête, et sans identifiant de
-  // salon il n'y a pas de route à construire. Sans ce dernier, un salon
-  // administrable dont `room.id` vaut `null` scrutait quand même
-  // `/api/v1.0/rooms//waiting-participants/` toutes les cinq secondes.
+  const connected = callState.status === 'connected';
+
+  // Un salon public n'a pas de salle d'attente, et sans identifiant de salon il
+  // n'y a pas de route à construire : un salon administrable dont `room.id` vaut
+  // `null` scrutait `/api/v1.0/rooms//waiting-participants/` toutes les cinq
+  // secondes.
   const canModerate = access !== null && access.isAdministrable && roomId !== null;
   const hasLobby = access !== null && access.room.accessLevel !== 'public';
 
+  // Qui ne modère pas admet aussi, avec un compte, dans un salon `trusted` : la
+  // règle du site et celle du serveur (`CanManageLobby`), qui exige en plus d'être
+  // déjà dans la réunion.
+  const canAdmitAsParticipant =
+    account !== null &&
+    roomId !== null &&
+    connected &&
+    access !== null &&
+    access.room.accessLevel === 'trusted';
+  const listenForKnocks = useCallback(
+    (listener: () => void) => onKnock(session.getRoom(), listener),
+    [session],
+  );
+
   // `roomId ?? ''` ne sert jamais de véritable requête : dès que `roomId` est
-  // `null`, `canModerate` (et donc `enabled` ci-dessous) vaut déjà `false`, et
-  // l'effet de scrutation du Hook ne se déclenche pas. Le repli n'existe que
-  // pour le typage d'un appel de Hook qui ne peut pas être conditionnel —
-  // même raison que `NO_ACCOUNT` juste au-dessus.
+  // `null`, aucun des deux droits ci-dessus n'est ouvert et l'effet de
+  // scrutation du Hook ne se déclenche pas. Le repli n'existe que pour le typage
+  // d'un appel de Hook qui ne peut pas être conditionnel — même raison que
+  // `NO_ACCOUNT` juste au-dessus.
   const { waiting, answer } = useWaitingParticipants(
     account ?? NO_ACCOUNT,
     roomId ?? '',
-    canModerate && hasLobby,
+    canModerate ? hasLobby : canAdmitAsParticipant,
+    canModerate ? undefined : listenForKnocks,
   );
 
   // Déclaré avant les deux effets de session, pour la même raison qu'eux : les
@@ -652,8 +669,6 @@ export function CallScreen(): React.ReactElement {
     },
     [slug],
   );
-
-  const connected = callState.status === 'connected';
 
   // L'effet d'arrière-plan, réglable EN SÉANCE. `applyEffect` ne touche pas à
   // la piste : le décorateur natif change de mode, donc aucune renégociation

@@ -48,18 +48,18 @@ describe('CreateRoomScreen', () => {
     expect(screen.queryByTestId('moderator-warning')).toBe(null);
   });
 
-  it.each(['access-trusted', 'access-restricted'])(
-    'dit avec %s que les autres attendront un organisateur',
-    async (level) => {
-      await render(<CreateRoomScreen />);
-      await fireEvent.press(screen.getByTestId(level));
+  it.each([
+    ['access-trusted', 'room.accessOthersWaitTrusted'],
+    ['access-restricted', 'room.accessOthersWait'],
+  ])('dit avec %s qui les autres attendront', async (level, text) => {
+    await render(<CreateRoomScreen />);
+    await fireEvent.press(screen.getByTestId(level));
 
-      // Le texte, et pas seulement la présence : cet écran a longtemps annoncé
-      // « Aucun modérateur n'est actuellement présent », la phrase de la salle
-      // d'attente, pour une réunion qui n'existait pas encore.
-      expect(screen.getByTestId('moderator-warning')).toHaveTextContent('room.accessOthersWait');
-    },
-  );
+    // Le texte, et pas seulement la présence : cet écran a longtemps annoncé
+    // « Aucun modérateur n'est actuellement présent », la phrase de la salle
+    // d'attente, pour une réunion qui n'existait pas encore.
+    expect(screen.getByTestId('moderator-warning')).toHaveTextContent(text);
+  });
 
   it("crée le salon avec le niveau d'accès sélectionné", async () => {
     const create = jest.spyOn(rooms, 'createRoom').mockResolvedValue({
