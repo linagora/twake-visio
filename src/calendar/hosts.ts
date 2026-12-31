@@ -34,10 +34,11 @@ export function siblingHost(serverUrl: string, label: string): string | null {
   } catch {
     return null;
   }
-  const dot = host.indexOf('.');
-  // Sans domaine parent il n'y a rien à remplacer : préfixer donnerait un hôte
-  // inexistant, donc une requête qui échoue sans nommer sa cause.
-  if (dot < 0) return null;
+  const domain = host.split('.').slice(1);
+  // Le premier label ne se remplace que devant un domaine complet. Le voisin
+  // d'`exemple.org` serait `<étiquette>.org`, que n'importe qui peut prendre, et
+  // qui recevrait le jeton de la personne.
+  if (domain.length < 2) return null;
   const actualLabel = RENAMED_LABELS[host]?.[label] ?? label;
-  return `https://${actualLabel}${host.slice(dot)}`;
+  return `https://${actualLabel}.${domain.join('.')}`;
 }
