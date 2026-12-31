@@ -219,6 +219,8 @@
   "join.or": "oder",
   "join.otherServer": "Anderer Server?",
   "prejoin.acceptTerms": "Mit dem Beitritt akzeptieren Sie die Nutzungsbedingungen",
+  "prejoin.missing": "Unter diesem Code gibt es keine Besprechung. Prüfen Sie ihn oder erstellen Sie die Besprechung.",
+  "prejoin.createMissing": "Besprechung erstellen",
   "participants.hide": "Für mich ausblenden",
   "participants.unhide": "Wieder anzeigen",
   "participants.hidden": "Sie blenden diese Person aus",

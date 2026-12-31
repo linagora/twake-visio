@@ -219,6 +219,8 @@
   "join.or": "или",
   "join.otherServer": "Другой сервер?",
   "prejoin.acceptTerms": "Присоединяясь, вы принимаете условия использования",
+  "prejoin.missing": "Встречи с таким кодом нет. Проверьте код или создайте встречу.",
+  "prejoin.createMissing": "Создать встречу",
   "participants.hide": "Скрыть для меня",
   "participants.unhide": "Показать снова",
   "participants.hidden": "Вы скрываете этого участника",

@@ -35,9 +35,10 @@ const getUserMedia = mediaDevices.getUserMedia as unknown as jest.Mock;
 // seul un nom préfixé par `mock` peut être référencé depuis la factory.
 const mockDismissTo = jest.fn();
 const mockReplace = jest.fn();
+const mockSlug = jest.fn(() => 'reunion');
 jest.mock('expo-router', () => ({
   useRouter: () => ({ dismissTo: mockDismissTo, replace: mockReplace }),
-  useLocalSearchParams: () => ({ slug: 'reunion' }),
+  useLocalSearchParams: () => ({ slug: mockSlug() }),
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -128,6 +129,7 @@ beforeEach(() => {
   jest.restoreAllMocks();
   mockDismissTo.mockReset();
   mockReplace.mockReset();
+  mockSlug.mockReset().mockReturnValue('reunion');
   // `jest.restoreAllMocks()` ne touche PAS un double de module : sans cette
   // remise à zéro, `mock.calls` s'accumule sur tout le fichier et le `light`
   // d'un test précédent satisfait l'assertion du suivant. Mesuré : retirer
@@ -1220,6 +1222,75 @@ describe('le pré-join sans aucun visiteur', () => {
     await fireEvent.press(screen.getByTestId('prejoin-leave-btn'));
 
     expect(mockDismissTo).toHaveBeenCalledWith('/home');
+  });
+});
+
+describe("le pré-join d'une réunion qui n'existe pas", () => {
+  const CODE = 'abc-defg-hij';
+  const AS_ACCOUNT: visitor.Visitor = { kind: 'account', account: ACCOUNT };
+
+  const reachFailure = async (kind: 'gone' | 'not-found' = 'not-found'): Promise<void> => {
+    jest.spyOn(rooms, 'fetchRoom').mockResolvedValue({ ok: false, error: { kind } });
+    await render(prejoin());
+    await waitFor(() => expect(screen.queryByTestId('prejoin-loading')).toBe(null));
+  };
+
+  it('laisse une personne connectée la créer, puis y entrer', async () => {
+    mockSlug.mockReturnValue(CODE);
+    const create = jest
+      .spyOn(rooms, 'createRoomWithCode')
+      .mockResolvedValue({ ok: true, value: { ...ROOM.value, slug: CODE } });
+    await reachFailure();
+    expect(screen.queryByTestId('prejoin-error')).toBe(null);
+
+    await fireEvent.press(screen.getByTestId('missing-room-create-btn'));
+
+    await waitFor(() => expect(screen.getByTestId('join-call-btn')).toBeOnTheScreen());
+    expect(create).toHaveBeenCalledWith(ACCOUNT, { code: CODE, accessLevel: 'public' });
+    expect(screen.queryByTestId('missing-room')).toBe(null);
+  });
+
+  it('la crée sous le code en minuscules, celui du serveur et du site', async () => {
+    mockSlug.mockReturnValue('Abc-DEFG-hij');
+    const create = jest
+      .spyOn(rooms, 'createRoomWithCode')
+      .mockResolvedValue({ ok: true, value: { ...ROOM.value, slug: CODE } });
+    await reachFailure();
+
+    await fireEvent.press(screen.getByTestId('missing-room-create-btn'));
+
+    expect(create).toHaveBeenCalledWith(ACCOUNT, { code: CODE, accessLevel: 'public' });
+  });
+
+  it("ramène à l'accueil sans rien créer", async () => {
+    mockSlug.mockReturnValue(CODE);
+    const create = jest.spyOn(rooms, 'createRoomWithCode');
+    await reachFailure();
+
+    await fireEvent.press(screen.getByTestId('missing-room-leave-btn'));
+
+    expect(mockDismissTo).toHaveBeenCalledWith('/home');
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['à un invité', CODE, GUEST, 'not-found', 'error.notFound'],
+    [
+      "sous une adresse qui n'est pas un code",
+      'reunion',
+      AS_ACCOUNT,
+      'not-found',
+      'error.notFound',
+    ],
+    ['quand elle a été supprimée', CODE, AS_ACCOUNT, 'gone', 'error.roomDeleted'],
+  ] as const)('ne propose pas de la créer %s', async (_label, slug, who, kind, expected) => {
+    mockSlug.mockReturnValue(slug);
+    jest.spyOn(visitor, 'getVisitor').mockReturnValue(who);
+
+    await reachFailure(kind);
+
+    expect(screen.getByTestId('prejoin-error')).toHaveTextContent(expected);
+    expect(screen.queryByTestId('missing-room')).toBe(null);
   });
 });
 

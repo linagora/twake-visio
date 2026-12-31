@@ -219,6 +219,8 @@
   "join.or": "hoặc",
   "join.otherServer": "Máy chủ khác?",
   "prejoin.acceptTerms": "Khi tham gia, bạn chấp nhận điều khoản sử dụng",
+  "prejoin.missing": "Không có cuộc họp nào với mã này. Hãy kiểm tra lại mã hoặc tạo cuộc họp.",
+  "prejoin.createMissing": "Tạo cuộc họp",
   "participants.hide": "Ẩn đối với tôi",
   "participants.unhide": "Hiện lại",
   "participants.hidden": "Bạn đang ẩn người này",

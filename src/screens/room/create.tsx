@@ -86,11 +86,14 @@ const ACCESS_LEVELS = ['public', 'trusted', 'restricted'] as const;
 
 // Chaque niveau est énoncé par sa conséquence, jamais par son seul nom : « trusted »
 // ne dit pas à l'organisateur que ses invités externes resteront à la porte.
-const ACCESS_COPY: Readonly<Record<AccessLevel, TextKey>> = {
+export const ACCESS_COPY: Readonly<Record<AccessLevel, TextKey>> = {
   public: 'room.accessPublic',
   trusted: 'room.accessTrusted',
   restricted: 'room.accessRestricted',
 };
+
+// Qui fait entrer les autres, dès que le niveau en laisse à la porte.
+export const WAIT_COPY: TextKey = 'room.accessOthersWait';
 
 type FailureKey = 'error.network' | 'error.unauthorized' | 'room.nameTaken' | 'room.createFailed';
 
@@ -275,7 +278,7 @@ export function CreateRoomScreen(): React.ReactElement {
 
           {accessLevel !== 'public' ? (
             <HelperText type="info" testID="moderator-warning" visible>
-              {t('room.accessOthersWait')}
+              {t(WAIT_COPY)}
             </HelperText>
           ) : null}
         </View>

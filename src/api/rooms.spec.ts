@@ -1,5 +1,6 @@
 import {
   createRoom,
+  createRoomWithCode,
   fetchMyRooms,
   fetchRoom,
   joinRoom,
@@ -277,6 +278,56 @@ describe('createRoom', () => {
       return body.name;
     });
     expect(names[0]).not.toBe(names[1]);
+  });
+});
+
+describe('createRoomWithCode', () => {
+  const CODE = 'abc-defg-hij';
+  const RAW = { id: 'r-2', slug: CODE, name: CODE, access_level: 'trusted' };
+
+  it('crée la réunion sous le code reçu, jamais sous un autre', async () => {
+    const spy = jest.spyOn(client, 'authedFetch').mockResolvedValue({ ok: true, value: RAW });
+
+    const result = await createRoomWithCode(ACCOUNT, { code: CODE, accessLevel: 'trusted' });
+
+    expect(result).toEqual({
+      ok: true,
+      value: { id: 'r-2', slug: CODE, name: CODE, accessLevel: 'trusted' },
+    });
+    const [, path, init] = spy.mock.calls[0] ?? [];
+    expect(path).toBe('/api/v1.0/rooms/');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toEqual({ name: CODE, access_level: 'trusted' });
+  });
+
+  it("rend la réunion qu'une autre personne a créée entre-temps", async () => {
+    // Deux invités d'un même rendez-vous l'ouvrent ensemble : la seconde
+    // création est refusée, et c'est pourtant la réunion cherchée.
+    const taken: ApiError = {
+      kind: 'validation',
+      fields: { slug: ['Room with this Slug already exists.'] },
+    };
+    const spy = jest
+      .spyOn(client, 'authedFetch')
+      .mockResolvedValueOnce({ ok: false, error: taken })
+      .mockResolvedValueOnce({ ok: true, value: { ...RAW, access_level: 'public' } });
+
+    const result = await createRoomWithCode(ACCOUNT, { code: CODE, accessLevel: 'trusted' });
+
+    expect(result).toMatchObject({ ok: true, value: { slug: CODE, accessLevel: 'public' } });
+    expect(spy.mock.calls[1]?.[1]).toBe(`/api/v1.0/rooms/${CODE}/`);
+  });
+
+  it.each([
+    ['un refus', { kind: 'forbidden' } as const],
+    ['un autre champ refusé', { kind: 'validation', fields: { name: ['Trop long.'] } } as const],
+  ])('rend %s tel quel, sans rien relire', async (_label, error) => {
+    const spy = jest.spyOn(client, 'authedFetch').mockResolvedValue({ ok: false, error });
+
+    const result = await createRoomWithCode(ACCOUNT, { code: CODE, accessLevel: 'public' });
+
+    expect(result).toEqual({ ok: false, error });
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 });
 

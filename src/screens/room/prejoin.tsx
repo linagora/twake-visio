@@ -9,6 +9,7 @@ import { KeyboardAvoidingView, Pressable, StyleSheet, Text, TextInput, View } fr
 import { ActivityIndicator, Button } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { isRoomCode } from 'src/api/roomCode';
 import { fetchRoom, joinRoom, type JoinOutcome } from 'src/api/rooms';
 import type { ApiError, ApiResult } from 'src/api/types';
 import { endGuestSession, rememberGuestName } from 'src/auth/guest';
@@ -29,6 +30,7 @@ import {
 } from 'src/call/backgroundEffect';
 import { AudioOutputSheet } from 'src/screens/room/audioOutputControl';
 import { EffectsSheet } from 'src/screens/room/effectsSheet';
+import { MissingRoom } from 'src/screens/room/missingRoom';
 import { useAudioOutput } from 'src/screens/room/useAudioOutput';
 import { InitialsAvatar } from 'src/ui/initialsAvatar';
 import { readPreferences } from 'src/settings/preferences';
@@ -405,6 +407,11 @@ export function PrejoinScreen(): React.ReactElement {
     router.dismissTo(current?.kind === 'guest' ? '/welcome' : '/home');
   };
 
+  const handleRoomReady = (created: Room): void => {
+    setRoom(created);
+    setFailure(null);
+  };
+
   // Les encoches sont appliquées ICI, sur la racine QUI PEINT LE FOND : un
   // rembourrage est peint par la vue qui le porte, donc les deux bandes
   // prennent la couleur de l'écran au lieu du blanc de la vue système. C'était
@@ -415,6 +422,27 @@ export function PrejoinScreen(): React.ReactElement {
   // encoche n'est connue qu'à l'exécution. Le reste du style vient bien de la
   // feuille.
   const insets = useSafeAreaInsets();
+  // Seul un compte peut créer la réunion qui manque, et seulement sous un code
+  // que le client web accepte : toute autre adresse y resterait injoignable. Le
+  // serveur et le site lisent les codes en minuscules, un lien peut en avoir
+  // d'autres.
+  const code = slug?.toLowerCase();
+  if (
+    failure === 'error.notFound' &&
+    visitor?.kind === 'account' &&
+    code !== undefined &&
+    isRoomCode(code)
+  ) {
+    return (
+      <MissingRoom
+        account={visitor.account}
+        code={code}
+        onExit={handleExit}
+        onRoomReady={handleRoomReady}
+      />
+    );
+  }
+
   // L'échec passe AVANT l'attente : un échec à la lecture laisse
   // `room === null`, et tester l'attente d'abord rendrait le sablier pour
   // toujours, ce qui est exactement le défaut corrigé ici.

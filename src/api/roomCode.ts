@@ -22,6 +22,10 @@ const CODE_LENGTH = 10;
 // public.
 const REJECT_AT = 256 - (256 % LETTERS.length);
 
+export function isRoomCode(slug: string): boolean {
+  return /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/.test(slug);
+}
+
 export function generateRoomCode(): string {
   let out = '';
   while (out.length < CODE_LENGTH) {
