@@ -407,6 +407,11 @@ export function PrejoinScreen(): React.ReactElement {
     router.dismissTo(current?.kind === 'guest' ? '/welcome' : '/home');
   };
 
+  const handleRoomReady = (created: Room): void => {
+    setRoom(created);
+    setFailure(null);
+  };
+
   // Les encoches sont appliquées ICI, sur la racine QUI PEINT LE FOND : un
   // rembourrage est peint par la vue qui le porte, donc les deux bandes
   // prennent la couleur de l'écran au lieu du blanc de la vue système. C'était
@@ -417,10 +422,6 @@ export function PrejoinScreen(): React.ReactElement {
   // encoche n'est connue qu'à l'exécution. Le reste du style vient bien de la
   // feuille.
   const insets = useSafeAreaInsets();
-  // L'échec passe AVANT l'attente : un échec à la lecture laisse
-  // `room === null`, et tester l'attente d'abord rendrait le sablier pour
-  // toujours, ce qui est exactement le défaut corrigé ici.
-  //
   // Seul un compte peut créer la réunion qui manque, et seulement sous un code
   // que le client web accepte : toute autre adresse y resterait injoignable. Le
   // serveur et le site lisent les codes en minuscules, un lien peut en avoir
@@ -437,14 +438,14 @@ export function PrejoinScreen(): React.ReactElement {
         account={visitor.account}
         code={code}
         onExit={handleExit}
-        onRoomReady={(created) => {
-          setRoom(created);
-          setFailure(null);
-        }}
+        onRoomReady={handleRoomReady}
       />
     );
   }
 
+  // L'échec passe AVANT l'attente : un échec à la lecture laisse
+  // `room === null`, et tester l'attente d'abord rendrait le sablier pour
+  // toujours, ce qui est exactement le défaut corrigé ici.
   if (failure !== null) {
     return (
       <View style={[styles.errorRoot, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>

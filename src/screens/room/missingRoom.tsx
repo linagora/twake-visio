@@ -16,9 +16,17 @@ import { tokens } from 'src/ui/tokens';
 
 const styles = StyleSheet.create({
   // Pas `muted` : 3,9:1 sur ce fond, et cette ligne dit qui entrera.
-  access: { color: tokens.color.textDark, fontFamily: tokens.font.medium, fontSize: 13 },
-  button: { borderRadius: 16 },
-  error: { color: tokens.color.textDark, fontFamily: tokens.font.semiBold, fontSize: 13 },
+  access: {
+    ...tokens.typography.caption,
+    color: tokens.color.textDark,
+    fontFamily: tokens.font.medium,
+  },
+  button: { borderRadius: tokens.radius.lg },
+  error: {
+    ...tokens.typography.caption,
+    color: tokens.color.textDark,
+    fontFamily: tokens.font.semiBold,
+  },
   root: {
     backgroundColor: tokens.color.backgroundDark,
     flex: 1,
@@ -26,7 +34,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: tokens.spacing.md,
   },
-  text: { color: tokens.color.textDark, fontFamily: tokens.font.bold, fontSize: 16 },
+  text: {
+    ...tokens.typography.body,
+    color: tokens.color.textDark,
+    fontFamily: tokens.font.bold,
+  },
 });
 
 function toFailure(error: ApiError): TextKey {
@@ -64,6 +76,8 @@ export function MissingRoom({
   onRoomReady,
 }: MissingRoomProps): React.ReactElement {
   const { t } = useTranslation();
+  // Un littéral de style plus bas, INÉVITABLE : une encoche n'est connue qu'à
+  // l'exécution. Même raison que dans `prejoin.tsx`.
   const insets = useSafeAreaInsets();
   // L'accès que cette personne donne à ses nouvelles réunions.
   const [accessLevel] = useState(() => readPreferences().defaultAccessLevel);
