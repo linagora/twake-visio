@@ -2,6 +2,7 @@ import {
   createRoom,
   fetchMyRooms,
   fetchRoom,
+  grantRoomAccess,
   joinRoom,
   requestEntry,
   type JoinOutcome,
@@ -280,6 +281,61 @@ describe('createRoom', () => {
   });
 });
 
+// La couture réseau, comme pour `joinRoom`. Les trois niveaux, et non le seul
+// `public` : avec un seul, un niveau écrit en dur passerait inaperçu.
+describe('createRoom, par le réseau', () => {
+  it.each(['public', 'trusted', 'restricted'] as const)(
+    "poste le niveau d'accès « %s » avec la session du compte",
+    async (accessLevel) => {
+      jest.spyOn(session, 'getAccessToken').mockResolvedValue({ ok: true, token: 'at' });
+      const spy = serve({ id: 'r-2', slug: 'abc-defg-hij', access_level: accessLevel });
+
+      const result = await createRoom(ACCOUNT, { name: 'Point hebdo', accessLevel });
+
+      const { url, init, headers } = sent(spy);
+      expect(url).toBe('https://meet.linagora.com/api/v1.0/rooms/');
+      expect(init.method).toBe('POST');
+      expect(headers['content-type']).toBe('application/json');
+      expect(headers.authorization).toBe('Bearer at');
+      expect(JSON.parse(String(init.body))).toEqual({
+        name: expect.stringMatching(/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/),
+        access_level: accessLevel,
+      });
+      expect(result.ok && result.value.accessLevel).toBe(accessLevel);
+    },
+  );
+});
+
+describe('grantRoomAccess', () => {
+  // Deux rôles : avec un seul, un rôle écrit en dur passerait inaperçu.
+  it.each(['administrator', 'owner'] as const)(
+    'donne le rôle « %s » à la personne, sur ce salon',
+    async (role) => {
+      jest.spyOn(session, 'getAccessToken').mockResolvedValue({ ok: true, token: 'at' });
+      const spy = serve({ id: 'acces-1' });
+
+      const result = await grantRoomAccess(ACCOUNT, 'r-2', 'u-7', role);
+
+      const { url, init, headers } = sent(spy);
+      expect(url).toBe('https://meet.linagora.com/api/v1.0/resource-accesses/');
+      expect(init.method).toBe('POST');
+      expect(headers['content-type']).toBe('application/json');
+      expect(headers.authorization).toBe('Bearer at');
+      expect(JSON.parse(String(init.body))).toEqual({ resource: 'r-2', user: 'u-7', role });
+      expect(result).toEqual({ ok: true, value: undefined });
+    },
+  );
+
+  // Sans le retour anticipé sur l'échec, l'écran annoncerait un co-organisateur
+  // que le serveur vient de refuser.
+  it.each(FAILURES)('rend %s tel quel', async (_label, respond, error) => {
+    jest.spyOn(session, 'getAccessToken').mockResolvedValue({ ok: true, token: 'at' });
+    respondWith(respond);
+
+    expect(await grantRoomAccess(ACCOUNT, 'r-2', 'u-7', 'owner')).toEqual({ ok: false, error });
+  });
+});
+
 describe('fetchMyRooms, pagination', () => {
   const page = (slugs: readonly string[], next: string | null): unknown => ({
     results: slugs.map((slug) => ({ id: 'r-' + slug, slug, access_level: 'public' })),
@@ -457,6 +513,21 @@ describe('requestEntry, par le réseau', () => {
     // Ni `null` ni chaîne vide : la clé est absente, comme dans le
     // `requestEntry.ts` du client web.
     expect(JSON.parse(String(sent(spy).init.body))).toEqual({ username: 'Camille' });
+  });
+
+  // Contrairement à `joinRoom`, qui ne poste aucun nom avec un compte : meet
+  // exige ici un nom non vide, quelle que soit la personne.
+  it('poste aussi le nom avec un compte, sous sa session', async () => {
+    jest.spyOn(session, 'getAccessToken').mockResolvedValue({ ok: true, token: 'at' });
+    const spy = serve({ id: 'signé-2', status: 'waiting', username: 'Ada' });
+
+    await requestEntry(AS_ACCOUNT, 'abc-defg-hij', 'Ada', 'signé-1');
+
+    const { url, init, headers } = sent(spy);
+    expect(url).toBe('https://meet.linagora.com/api/v1.0/rooms/abc-defg-hij/request-entry/');
+    expect(init.method).toBe('POST');
+    expect(headers.authorization).toBe('Bearer at');
+    expect(JSON.parse(String(init.body))).toEqual({ username: 'Ada', participant_id: 'signé-1' });
   });
 
   it("rend tel quel le 400 d'un identifiant que meet ne reconnaît pas", async () => {
