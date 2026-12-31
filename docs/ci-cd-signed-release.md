@@ -212,7 +212,8 @@ Pour un build hors tag, utilisez « Run workflow » sur `release-ios.yml` ou
   build.
 - **JDK 21, ni 17 ni 24.** Le 24 casse la configuration CMake d'AGP sur ce
   projet — mesuré le 2026-08-03, `configureCMakeDebug` échoue sur « a restricted
-  method in java.lang.System has been called ». Le 17 ne couvre pas Expo 57.
+  method in java.lang.System has been called ». Le 17 ne suffisait déjà plus à
+  Expo 57.
 - **Le keystore est passé en chemin ABSOLU.** Les lanes utilisent
   `project_dir: "android"`, donc Gradle tourne dans ce sous-dossier : un chemin
   relatif s'y résoudrait deux fois.

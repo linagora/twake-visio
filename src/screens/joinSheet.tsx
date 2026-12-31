@@ -71,7 +71,7 @@ const DEFAULT_HOST = DEFAULT_SERVER_URL.replace(/^https?:\/\//, '');
 // React Native installe le sien (`polyfillGlobal('URL', …)`,
 // `Libraries/Core/setUpXHR.js:35`), un jeu de regex qui NE JETTE JAMAIS pour
 // une chaîne sans schéma et dont la classe de caractères de l'hôte
-// (`/^https?:\/\/(?:[^@]+@)?([^:\/?#]+)/`, `Libraries/Blob/URL.js:130-140`)
+// (`/^https?:\/\/(?:[^@]+@)?([^:\/?#]+)/`, `Libraries/Blob/URL.js`)
 // ACCEPTE LES ESPACES. Mesuré le 2026-08-05 en chargeant ce polyfill sous
 // Jest : `new URL('https://mon serveur').hostname` rend « mon serveur » sur
 // appareil, et lève sous Node.

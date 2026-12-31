@@ -476,7 +476,7 @@ describe('JoinSheet', () => {
   // La validation d'avant ne refusait une saisie que parce que le `URL` de
   // **Node** lève. Celui que React Native installe sur l'appareil
   // (`polyfillGlobal('URL', …)`, `Libraries/Core/setUpXHR.js:35`) ne lève pas,
-  // et sa regex d'hôte (`Libraries/Blob/URL.js:130-140`) accepte les espaces —
+  // et sa regex d'hôte (`Libraries/Blob/URL.js`) accepte les espaces —
   // mesure complète dans `pasted.spec.ts`. Sur un téléphone, la feuille
   // ACCEPTAIT donc « mon serveur », `welcome.tsx:128` ouvrait une session
   // invité dessus, et la personne lisait « connexion impossible » alors que
