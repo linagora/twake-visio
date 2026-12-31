@@ -10,7 +10,7 @@ import type { ApiError, ApiResult } from 'src/api/types';
 import type { Account } from 'src/auth/accounts';
 import type { Room } from 'src/call/types';
 import type { TextKey } from 'src/i18n/keys';
-import { ACCESS_COPY } from 'src/screens/room/create';
+import { ACCESS_COPY, WAIT_COPY } from 'src/screens/room/create';
 import { readPreferences } from 'src/settings/preferences';
 import { tokens } from 'src/ui/tokens';
 
@@ -107,6 +107,11 @@ export function MissingRoom({
       <Text style={styles.access} testID="missing-room-access">
         {t(ACCESS_COPY[accessLevel])}
       </Text>
+      {accessLevel === 'public' ? null : (
+        <Text style={styles.access} testID="missing-room-wait">
+          {t(WAIT_COPY)}
+        </Text>
+      )}
       <Button
         buttonColor={tokens.color.brandStrong}
         loading={isCreating}

@@ -92,6 +92,9 @@ export const ACCESS_COPY: Readonly<Record<AccessLevel, TextKey>> = {
   restricted: 'room.accessRestricted',
 };
 
+// Qui fait entrer les autres, dès que le niveau en laisse à la porte.
+export const WAIT_COPY: TextKey = 'room.accessOthersWait';
+
 type FailureKey = 'error.network' | 'error.unauthorized' | 'room.nameTaken' | 'room.createFailed';
 
 // Un refus d'autorisation demande une action de la personne, les autres non :
@@ -275,7 +278,7 @@ export function CreateRoomScreen(): React.ReactElement {
 
           {accessLevel !== 'public' ? (
             <HelperText type="info" testID="moderator-warning" visible>
-              {t('room.accessOthersWait')}
+              {t(WAIT_COPY)}
             </HelperText>
           ) : null}
         </View>

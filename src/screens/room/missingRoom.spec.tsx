@@ -74,6 +74,23 @@ describe('MissingRoom', () => {
     expect(screen.getByTestId('missing-room-access')).toHaveTextContent(text);
   });
 
+  // Seule à l'avoir créée, cette personne est aussi la seule à pouvoir ouvrir :
+  // l'écran de création le dit, celui-ci aussi.
+  it.each(['trusted', 'restricted'] as const)(
+    'dit que les autres attendront devant une réunion %s',
+    async (level) => {
+      await show(level);
+
+      expect(screen.getByTestId('missing-room-wait')).toHaveTextContent('room.accessOthersWait');
+    },
+  );
+
+  it("ne parle pas d'attente pour une réunion publique", async () => {
+    await show('public');
+
+    expect(screen.queryByTestId('missing-room-wait')).toBe(null);
+  });
+
   it("crée la réunion sous le code du lien, avec l'accès des Réglages, puis la rend", async () => {
     const create = jest
       .spyOn(rooms, 'createRoomWithCode')
@@ -144,14 +161,14 @@ describe('MissingRoom', () => {
       ok: false,
       error: { kind: 'network' },
     });
-    await show();
+    await show('trusted');
     await fireEvent.press(screen.getByTestId('missing-room-create-btn'));
     await waitFor(() => expect(screen.getByTestId('missing-room-error')).toBeOnTheScreen());
 
     expect(screen.getByTestId('missing-room')).toHaveStyle({
       backgroundColor: tokens.color.backgroundDark,
     });
-    for (const id of ['text', 'access', 'error', 'leave-btn-text']) {
+    for (const id of ['text', 'access', 'wait', 'error', 'leave-btn-text']) {
       expect(screen.getByTestId(`missing-room-${id}`)).toHaveStyle({
         color: tokens.color.textDark,
       });
