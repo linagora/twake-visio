@@ -39,8 +39,8 @@ describe('useWaitingParticipants', () => {
     await render(<Probe enabled={false} />);
     await tick();
 
-    // Un salon public n'a pas de salle d'attente, et une personne sans
-    // privilège se ferait refuser : interroger serait du bruit garanti.
+    // Un salon public n'a pas de salle d'attente, et le serveur refuserait qui
+    // n'a pas le droit d'admettre : interroger serait du bruit garanti.
     expect(list).not.toHaveBeenCalled();
   });
 
@@ -219,6 +219,190 @@ describe('useWaitingParticipants', () => {
     // pas ressusciter quelqu'un qu'un tour plus frais a déjà retiré : le
     // modérateur la reverrait et pourrait l'admettre une deuxième fois.
     expect(result.current.waiting).toEqual([bob]);
+  });
+
+  // Un droit retiré en séance : la file affichée n'est plus la sienne.
+  it.each(['forbidden', 'unauthorized'] as const)(
+    'vide la file quand le serveur refuse de la donner (%s)',
+    async (kind) => {
+      const list = jest.spyOn(participants, 'listWaitingParticipants');
+      list.mockResolvedValueOnce({ ok: true, value: [{ id: 'p-1', username: 'Ada' }] });
+      const { result } = await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true));
+      await tick();
+      expect(result.current.waiting).toHaveLength(1);
+
+      list.mockResolvedValueOnce({ ok: false, error: { kind } });
+      await tick();
+
+      expect(result.current.waiting).toEqual([]);
+    },
+  );
+});
+
+// Tout le salon peut admettre dans un salon `trusted`. Interroger toutes les
+// cinq secondes, comme pour qui modère, multiplierait les requêtes par le nombre
+// de personnes : on attend que le serveur annonce quelqu'un.
+describe('useWaitingParticipants, à l’écoute des arrivées', () => {
+  const ADA = { id: 'p-1', username: 'Ada' };
+  const NOBODY: WaitingResult = { ok: true, value: [] };
+
+  function knocks(): { source: (listener: () => void) => () => void; knock: () => void } {
+    const listeners = new Set<() => void>();
+    return {
+      source: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+      knock: () => listeners.forEach((listener) => listener()),
+    };
+  }
+
+  it('demande une fois à l’entrée, puis attend qu’on frappe', async () => {
+    const list = jest.spyOn(participants, 'listWaitingParticipants').mockResolvedValue(NOBODY);
+    const { source, knock } = knocks();
+    await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+
+    await tick();
+    await tick();
+    await tick();
+    expect(list).toHaveBeenCalledTimes(1);
+
+    knock();
+    await tick();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  // Un paquet se forge : le premier venu ne doit pas pouvoir faire partir une
+  // requête par paquet depuis chaque téléphone du salon.
+  it('ne fait qu’une requête par tour, même si l’on frappe dix fois', async () => {
+    const list = jest.spyOn(participants, 'listWaitingParticipants').mockResolvedValue(NOBODY);
+    const { source, knock } = knocks();
+    await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+    await tick();
+
+    for (let i = 0; i < 10; i += 1) knock();
+    expect(list).toHaveBeenCalledTimes(1);
+    await tick();
+
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('continue tant que quelqu’un attend, et s’arrête ensuite', async () => {
+    const list = jest.spyOn(participants, 'listWaitingParticipants');
+    list
+      .mockResolvedValueOnce({ ok: true, value: [ADA] })
+      .mockResolvedValueOnce({ ok: true, value: [ADA] })
+      .mockResolvedValue(NOBODY);
+    const { source } = knocks();
+    const { result } = await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+
+    await tick();
+    await tick();
+    expect(result.current.waiting).toEqual([ADA]);
+    await tick();
+    expect(result.current.waiting).toEqual([]);
+
+    await tick();
+    await tick();
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
+  it('redemande après une panne de réseau', async () => {
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: false, error: { kind: 'network' } });
+    const { source } = knocks();
+    await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+
+    await tick();
+    await tick();
+
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  // Meet refuse aussi quand il n'a pas pu vérifier que l'on est dans la réunion,
+  // et n'annonce chaque personne qu'une fois : s'arrêter là la laisserait à la
+  // porte sans que personne le sache.
+  it('redemande après un refus isolé', async () => {
+    jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValueOnce({ ok: false, error: { kind: 'forbidden' } })
+      .mockResolvedValue({ ok: true, value: [ADA] });
+    const { source } = knocks();
+    const { result } = await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+
+    await tick();
+    await tick();
+
+    expect(result.current.waiting).toEqual([ADA]);
+  });
+
+  // Un Meet qui réserve l'admission aux organisateurs refuse à chaque fois.
+  it('cesse d’insister au troisième refus de suite, sauf si l’on frappe', async () => {
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: false, error: { kind: 'forbidden' } });
+    const { source, knock } = knocks();
+    await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+
+    for (let i = 0; i < 5; i += 1) await tick();
+    expect(list).toHaveBeenCalledTimes(3);
+
+    knock();
+    for (let i = 0; i < 3; i += 1) await tick();
+    expect(list).toHaveBeenCalledTimes(4);
+  });
+
+  it('oublie les refus dès que le serveur répond', async () => {
+    const refusal: WaitingResult = { ok: false, error: { kind: 'forbidden' } };
+    const list = jest.spyOn(participants, 'listWaitingParticipants');
+    list
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValueOnce({ ok: true, value: [ADA] })
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValue({ ok: true, value: [ADA] });
+    const { source } = knocks();
+    const { result } = await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+
+    for (let i = 0; i < 6; i += 1) await tick();
+
+    expect(result.current.waiting).toEqual([ADA]);
+  });
+
+  // La réponse partie AVANT le coup frappé ne sait rien de cette personne.
+  it('garde un coup frappé pendant qu’une réponse est en route', async () => {
+    const resolvers: ((result: WaitingResult) => void)[] = [];
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockImplementation(() => new Promise((resolve) => resolvers.push(resolve)));
+    const { source, knock } = knocks();
+    await renderHook(() => useWaitingParticipants(ACCOUNT, 'r-1', true, source));
+    await tick();
+
+    knock();
+    await act(async () => resolvers[0]?.(NOBODY));
+    await tick();
+
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it('cesse d’écouter quand la garde se referme', async () => {
+    jest.spyOn(participants, 'listWaitingParticipants').mockResolvedValue(NOBODY);
+    const stop = jest.fn();
+    const source = jest.fn(() => stop);
+    const { rerender } = await renderHook(
+      ({ enabled }: { enabled: boolean }) =>
+        useWaitingParticipants(ACCOUNT, 'r-1', enabled, source),
+      { initialProps: { enabled: true } },
+    );
+    expect(source).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+
+    await rerender({ enabled: false });
+
+    expect(stop).toHaveBeenCalledTimes(1);
   });
 });
 

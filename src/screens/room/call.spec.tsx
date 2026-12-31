@@ -987,8 +987,21 @@ describe('CallScreen, salle d’attente', () => {
     expect(list).not.toHaveBeenCalled();
   });
 
-  it("n'interroge pas la file sans droit de modérer", async () => {
+  it("n'interroge pas la file d'un salon restreint sans droit de modérer", async () => {
     const list = jest.spyOn(participants, 'listWaitingParticipants');
+    pending.stashRoomAccess('reunion', grantedAccess('restricted', false));
+
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('leave-btn')).toBeTruthy());
+    await tick();
+
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("n'interroge pas la file pour un invité d'un salon `trusted`", async () => {
+    const list = jest.spyOn(participants, 'listWaitingParticipants');
+    jest.spyOn(accounts, 'getActiveAccount').mockReturnValue(null);
+    jest.spyOn(visitor, 'getVisitor').mockReturnValue(GUEST);
     pending.stashRoomAccess('reunion', grantedAccess('trusted', false));
 
     await renderCall();
@@ -996,6 +1009,119 @@ describe('CallScreen, salle d’attente', () => {
     await tick();
 
     expect(list).not.toHaveBeenCalled();
+  });
+
+  it('laisse un participant connecté admettre dans un salon `trusted`', async () => {
+    jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: true, value: [{ id: 'lobby-1', username: 'Ada' }] });
+    const answerEntrySpy = jest
+      .spyOn(participants, 'answerEntry')
+      .mockResolvedValue({ ok: true, value: undefined });
+    pending.stashRoomAccess('reunion', grantedAccess('trusted', false));
+
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('leave-btn')).toBeTruthy());
+    await tick();
+    await waitFor(() => expect(screen.getByTestId('waiting-admit')).toBeTruthy());
+    await fireEvent.press(screen.getByTestId('waiting-admit'));
+
+    expect(answerEntrySpy).toHaveBeenCalledWith(ACCOUNT, 'r-1', 'lobby-1', true);
+  });
+
+  // Le serveur refuse qui n'est pas encore dans la réunion.
+  it("attend l'entrée du participant avant d'interroger la file", async () => {
+    mockCallState = { status: 'connecting' };
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: true, value: [] });
+    pending.stashRoomAccess('reunion', grantedAccess('trusted', false));
+    await renderCall();
+    await tick();
+    expect(list).not.toHaveBeenCalled();
+
+    await publish({ status: 'connected' });
+    await tick();
+
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("n'interroge plus la file pour un participant tant que personne ne frappe", async () => {
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: true, value: [] });
+    pending.stashRoomAccess('reunion', grantedAccess('trusted', false));
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('leave-btn')).toBeTruthy());
+    await tick();
+    await tick();
+    expect(list).toHaveBeenCalledTimes(1);
+
+    await emitRoom(
+      'dataReceived',
+      new TextEncoder().encode(JSON.stringify({ type: 'participantWaiting' })),
+    );
+    await tick();
+
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("interroge la file à chaque tour pour qui modère, sans attendre l'annonce", async () => {
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: true, value: [] });
+    pending.stashRoomAccess('reunion', grantedAccess('trusted', true));
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('leave-btn')).toBeTruthy());
+
+    await tick();
+    await tick();
+    await tick();
+
+    expect(list).toHaveBeenCalledTimes(3);
+  });
+
+  // Un organisateur change l'accès pendant la réunion, depuis le site : le serveur
+  // applique le nouveau niveau aussitôt, sans que personne ne ressorte.
+  async function changeAccess(level: AccessLevel): Promise<void> {
+    mockRoomMetadata = JSON.stringify({ access_level: level });
+    await emitRoom('roomMetadataChanged');
+  }
+
+  it('laisse admettre dès que le salon devient `trusted`, et plus quand il ne l’est plus', async () => {
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: true, value: [{ id: 'lobby-1', username: 'Ada' }] });
+    pending.stashRoomAccess('reunion', grantedAccess('restricted', false));
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('leave-btn')).toBeTruthy());
+    await tick();
+    expect(list).not.toHaveBeenCalled();
+
+    await changeAccess('trusted');
+    await tick();
+    await waitFor(() => expect(screen.getByTestId('waiting-admit')).toBeTruthy());
+
+    await changeAccess('restricted');
+    await tick();
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('waiting-admit')).toBe(null);
+  });
+
+  it('surveille la porte pour qui modère dès que le salon n’est plus public', async () => {
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: true, value: [] });
+    pending.stashRoomAccess('reunion', grantedAccess('public', true));
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('leave-btn')).toBeTruthy());
+    await tick();
+    expect(list).not.toHaveBeenCalled();
+
+    await changeAccess('restricted');
+    await tick();
+
+    expect(list).toHaveBeenCalledTimes(1);
   });
 
   // I3 : `canModerate` valait vrai dès `isAdministrable`, sans regarder
