@@ -116,7 +116,9 @@ describe('MissingRoom', () => {
     await fireEvent.press(screen.getByTestId('missing-room-create-btn'));
 
     expect(create).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('progressbar')).toBeOnTheScreen();
     await act(async () => settle({ ok: true, value: ROOM }));
+    expect(screen.queryByRole('progressbar')).toBe(null);
   });
 
   it.each([
@@ -175,6 +177,9 @@ describe('MissingRoom', () => {
     }
     expect(screen.getByTestId('missing-room-create-btn-text')).toHaveStyle({
       color: tokens.color.onBrand,
+    });
+    expect(screen.getByTestId('missing-room-create-btn-container')).toHaveStyle({
+      backgroundColor: tokens.color.brandStrong,
     });
     expect(
       statusBar.StatusBar.mock.calls.map((call) => (call[0] as { style?: unknown }).style),
