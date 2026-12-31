@@ -169,7 +169,9 @@ describe('LobbyScreen', () => {
   it.each([
     ['une panne du serveur', { kind: 'server', status: 502 }, 'error.serverError'],
     ['un serveur qui limite les demandes', { kind: 'server', status: 429 }, 'error.serverError'],
-    ['un serveur sans cette route', { kind: 'missing-route' }, 'error.serverTooOld'],
+    ['une page qui n’est pas de Meet', { kind: 'missing-route' }, 'error.serverError'],
+    ['un refus de la demande', { kind: 'server', status: 400 }, 'error.badRequest'],
+    ['un refus motivé', { kind: 'validation', fields: { username: ['x'] } }, 'error.badRequest'],
   ] as const)('ne prend pas %s pour une panne de réseau', async (_label, error, message) => {
     jest.spyOn(rooms, 'requestEntry').mockResolvedValue({ ok: false, error });
 
