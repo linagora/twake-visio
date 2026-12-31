@@ -4,7 +4,7 @@ import { renderRouter } from 'expo-router/testing-library';
 import React, { useState } from 'react';
 import { Text } from 'react-native';
 
-import { LightStatusBar } from 'src/ui/lightStatusBar';
+import { BASE_STATUS_BAR_STYLE, LightStatusBar } from 'src/ui/lightStatusBar';
 
 function CallScreen(): React.ReactElement {
   const [isDark, setIsDark] = useState(true);
@@ -17,7 +17,7 @@ function CallScreen(): React.ReactElement {
 }
 
 const ROUTES = {
-  _layout: () => <Stack screenOptions={{ statusBarStyle: 'dark' }} />,
+  _layout: () => <Stack screenOptions={{ statusBarStyle: BASE_STATUS_BAR_STYLE }} />,
   home: () => <Text>accueil</Text>,
   call: CallScreen,
 };

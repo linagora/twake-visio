@@ -15,6 +15,7 @@ import { useSessionGuard } from 'src/auth/sessionGuard';
 import { initI18n } from 'src/i18n';
 import { openEntry } from 'src/navigation/openMeeting';
 import { useReminders } from 'src/notifications/useReminders';
+import { BASE_STATUS_BAR_STYLE } from 'src/ui/lightStatusBar';
 import { makeTheme } from 'src/ui/theme';
 
 // expo-router requires a default export for every file under app/.
@@ -86,7 +87,7 @@ export default function RootLayout(): React.ReactElement | null {
             SANS `LIGHT_STATUS_BARS` : icônes blanches sur en-tête blanc, donc
             invisibles. Seule la pastille de batterie survivait, ayant son
             propre fond. */}
-        <Stack screenOptions={{ headerShown: false, statusBarStyle: 'dark' }}>
+        <Stack screenOptions={{ headerShown: false, statusBarStyle: BASE_STATUS_BAR_STYLE }}>
           {/* Sur iPhone, un glissement depuis le bord ferait sortir de la
               réunion par accident, et sans rien demander. */}
           <Stack.Screen name="room/[slug]/call" options={{ gestureEnabled: false }} />
