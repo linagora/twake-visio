@@ -59,7 +59,7 @@ function renderHome(): Promise<unknown> {
 // Des encoches NON NULLES, injectées : le double de `jest.setup.ts` rend zéro
 // par défaut, et un rembourrage de zéro passerait aussi bien avec le crochet
 // qu'avec une constante. Le fournisseur du double lit `initialMetrics`
-// (`jest/mock.tsx:45-58`), donc ces valeurs atteignent bien l'écran.
+// (`jest/mock.js`), donc ces valeurs atteignent bien l'écran.
 const IPHONE_INSETS = { bottom: 34, left: 0, right: 0, top: 59 };
 
 function renderHomeWithInsets(): Promise<unknown> {

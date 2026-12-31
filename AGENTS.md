@@ -192,7 +192,7 @@ via `POST /resource-accesses/`.
 
 ## Expo SDK: this app runs ahead of twake-drive-mobile, deliberately
 
-This app is on **Expo SDK 57 / RN 0.86**, `twake-drive-mobile` is on SDK 54 / RN 0.81.
+This app is on **Expo SDK 58 / RN 0.88**, `twake-drive-mobile` is on SDK 54 / RN 0.81.
 That is a chosen divergence, not drift: a greenfield app starting three majors behind
 would begin its life already needing an upgrade. Do not "align" the two by downgrading
 this repo.

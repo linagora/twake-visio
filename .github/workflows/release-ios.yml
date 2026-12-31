@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
 
       # App Store Connect refuse un binaire compilé avec un SDK trop ancien, et
-      # Expo 57 exige en plus un Swift récent (voir `runs-on` ci-dessus). On
+      # Expo exige en plus un Swift récent (voir `runs-on` ci-dessus). On
       # sélectionne donc le PLUS HAUT Xcode 26 de l'image, jamais celui qu'elle
       # promeut par défaut. Un plancher explicite : sous 26.4, on s'arrête ici
       # avec un message qui nomme la cause, plutôt que deux minutes plus loin
@@ -63,7 +63,7 @@ jobs:
           echo "Sélection de $XCODE"; sudo xcode-select -s "$XCODE"; xcodebuild -version
           MINEUR=$(basename "$XCODE" .app | sed 's/^Xcode_26\.//' | cut -d. -f1)
           if [ "${MINEUR:-0}" -lt 4 ]; then
-            echo "::error::Xcode 26.$MINEUR est trop ancien pour Expo SDK 57 (26.4 minimum) — voir le commentaire sur runs-on"
+            echo "::error::Xcode 26.$MINEUR est sous le plancher de 26.4, mesuré avec Expo SDK 57 — voir le commentaire sur runs-on"
             exit 1
           fi
 

@@ -1133,7 +1133,9 @@ describe('le lien de la réunion, depuis la salle d’attente', () => {
   });
 
   it('partage le lien avec le serveur du visiteur', async () => {
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'dismissedAction' });
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'dismissedAction', activityType: undefined });
     jest.spyOn(visitor, 'getVisitor').mockReturnValue(GUEST);
     jest.spyOn(rooms, 'requestEntry').mockResolvedValue({ ok: true, value: EN_ATTENTE });
 
@@ -1147,7 +1149,9 @@ describe('le lien de la réunion, depuis la salle d’attente', () => {
   // La polarité fausse : un COMPTE partage l'URL de SON instance, pas celle de
   // l'invité ni une constante.
   it("porte le serveur du COMPTE quand c'en est un", async () => {
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'dismissedAction' });
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'dismissedAction', activityType: undefined });
     jest.spyOn(rooms, 'requestEntry').mockResolvedValue({ ok: true, value: EN_ATTENTE });
 
     await render(<LobbyScreen />);

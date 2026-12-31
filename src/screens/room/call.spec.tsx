@@ -409,7 +409,7 @@ let mockParams: { slug: string; camera?: string; mic?: string } = {
 const mockRouter = { dismissTo: mockDismissTo, replace: mockReplace };
 // Faux quand un autre écran est posé par-dessus la séance, qui reste montée.
 let mockIsFocused = true;
-const mockNavigation = { isFocused: () => mockIsFocused };
+const mockNavigation = { isFocused: () => mockIsFocused, setOptions: jest.fn() };
 jest.mock('expo-router', () => ({
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
@@ -419,15 +419,6 @@ jest.mock('expo-router', () => ({
 // codé en dur dans une coquille serait indiscernable du nombre calculé par
 // l'écran. Vérifié : aucune des assertions existantes de ce fichier n'observe
 // une clé interpolée.
-// `style` est une prop que `StatusBar` CONSOMME : elle n'atteint aucun élément
-// hôte, et `toHaveProp` y serait vert dans les deux états — la borne d'`AGENTS.md`.
-// On observe donc ce que l'écran DEMANDE, en doublant le module.
-jest.mock('expo-status-bar', () => ({ StatusBar: jest.fn(() => null) }));
-
-const statusBarStyles = (): unknown[] =>
-  jest
-    .mocked(jest.requireMock('expo-status-bar').StatusBar as jest.Mock)
-    .mock.calls.map((call) => (call[0] as { style?: unknown }).style);
 
 jest.mock('expo-clipboard', () => ({ setStringAsync: jest.fn() }));
 
@@ -515,10 +506,9 @@ const GRANTED: RoomAccess = {
 beforeEach(() => {
   jest.restoreAllMocks();
   // `jest.restoreAllMocks()` ne touche PAS un double de module. Sans cette
-  // remise à zéro, `mock.calls` s'accumule sur tout le fichier et l'assertion
-  // d'un test est satisfaite par le rendu d'un autre : mesuré sur
-  // `prejoin.spec.tsx`, retirer la déclaration ne rougissait alors RIEN.
-  jest.mocked(jest.requireMock('expo-status-bar').StatusBar as jest.Mock).mockClear();
+  // remise à zéro, l'assertion d'un test est satisfaite par le rendu d'un autre :
+  // mesuré sur `prejoin.spec.tsx`, retirer la déclaration ne rougissait alors RIEN.
+  mockNavigation.setOptions.mockClear();
   mockDismissTo.mockReset();
   mockReplace.mockReset();
   mockIsFocused = true;
@@ -924,7 +914,9 @@ describe('CallScreen, partage du lien', () => {
     // Le lien doit venir de l'instance de la personne connectée. Une constante
     // enverrait tout le monde sur meet.linagora.com, y compris quelqu'un dont
     // la réunion vit ailleurs.
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
 
     await renderCall();
     await waitFor(() => expect(screen.getByTestId('more-btn')).toBeTruthy());
@@ -3761,20 +3753,17 @@ describe("CallScreen — barre d'état", () => {
     await renderCall();
     await waitFor(() => expect(screen.getByTestId('call-root')).toBeTruthy());
 
-    expect(statusBarStyles()).toContain('light');
+    expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ statusBarStyle: 'light' });
   });
 
-  // PAS de test « les écrans d'attente et d'erreur gardent la base sombre ».
-  // Il a été écrit, et il est INFONDÉ : l'écran rend d'abord la racine de
-  // séance, puis bascule sur l'erreur quand la promesse se dénoue. L'historique
-  // du double garde donc le `light` du premier passage, et l'assertion
-  // `not.toContain` échoue contre une implémentation pourtant juste.
-  //
-  // Une ABSENCE ne s'observe pas dans un historique d'appels — c'est la même
-  // borne que celle d'`AGENTS.md` sur les props consommées. Ce que ces deux
-  // branches garantissent est déjà couvert ailleurs : elles rendent
-  // `call-error` ou `call-connecting`, jamais `call-root`, et la déclaration
-  // `light` ne vit que dans `call-root`.
+  it("rend les icônes sombres à l'écran de fin, dont le fond est clair", async () => {
+    await renderCall();
+
+    await publish({ status: 'disconnected', reason: 'closed' });
+
+    expect(screen.getByTestId('call-error')).toBeTruthy();
+    expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ statusBarStyle: 'dark' });
+  });
 });
 
 // Tâche 8 : `getVisitor()` remplace `getActiveAccount()` à l'état de départ,
@@ -4083,7 +4072,9 @@ describe('la sortie de séance', () => {
 
 describe('le partage du lien', () => {
   it("porte le serveur de l'INVITÉ, pas une constante", async () => {
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'dismissedAction' });
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'dismissedAction', activityType: undefined });
     jest.spyOn(visitor, 'getVisitor').mockReturnValue(GUEST);
     await renderCall();
     await waitFor(() => expect(screen.getByTestId('call-header-share')).toBeTruthy());

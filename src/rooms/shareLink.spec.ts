@@ -9,7 +9,9 @@ beforeEach(() => {
 
 describe('shareMeetingLink', () => {
   it('envoie le lien une seule fois sur iPhone et iPad', async () => {
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
 
     await shareMeetingLink(LINK);
 
@@ -18,7 +20,9 @@ describe('shareMeetingLink', () => {
 
   it('envoie le lien comme texte sur Android, qui ignore `url`', async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
-    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    const share = jest
+      .spyOn(Share, 'share')
+      .mockResolvedValue({ action: 'sharedAction', activityType: undefined });
 
     await shareMeetingLink(LINK);
 

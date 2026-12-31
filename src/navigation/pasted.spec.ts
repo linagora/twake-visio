@@ -173,7 +173,7 @@ describe("le collage, sous l'URL de l'APPAREIL", () => {
    *
    * Le défaut : `fromUrl` lisait l'hôte et le chemin par `URL`, or les
    * accesseurs de React Native sont des regex ancrées sur `^https?://`
-   * (`Libraries/Blob/URL.js:130-141`). Pour `twakevisio://room/<slug>` elles ne
+   * (`Libraries/Blob/URL.js`). Pour `twakevisio://room/<slug>` elles ne
    * correspondent à rien : `host` valait la chaîne vide ET `pathname` valait
    * « / ». Ce n'était donc pas seulement l'hôte qui manquait, c'était aussi le
    * slug — irrécupérable. Sous Node, où tourne Jest, les deux valaient « room »

@@ -35,9 +35,11 @@ const getUserMedia = mediaDevices.getUserMedia as unknown as jest.Mock;
 // seul un nom préfixé par `mock` peut être référencé depuis la factory.
 const mockDismissTo = jest.fn();
 const mockReplace = jest.fn();
+const mockNavigation = { setOptions: jest.fn() };
 jest.mock('expo-router', () => ({
   useRouter: () => ({ dismissTo: mockDismissTo, replace: mockReplace }),
   useLocalSearchParams: () => ({ slug: 'reunion' }),
+  useNavigation: () => mockNavigation,
 }));
 jest.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -47,20 +49,6 @@ jest.mock('expo-web-browser', () => ({
 }));
 
 const browser = jest.requireMock('expo-web-browser') as { openBrowserAsync: jest.Mock };
-
-// `style` est une prop que `StatusBar` CONSOMME : elle n'atteint aucun élément
-// hôte, et `toHaveProp` y serait vert dans les deux états — la borne écrite dans
-// `AGENTS.md`. Le composant rend d'ailleurs `null` sur Android.
-//
-// On observe donc ce que l'écran DEMANDE, en doublant le module. Ce n'est pas
-// assertir sur le comportement d'un double : l'unité sous test est « quel style
-// cet écran réclame », et c'est exactement ce que ce relevé montre.
-jest.mock('expo-status-bar', () => ({ StatusBar: jest.fn(() => null) }));
-
-const statusBarStyles = (): unknown[] =>
-  jest
-    .mocked(jest.requireMock('expo-status-bar').StatusBar as jest.Mock)
-    .mock.calls.map((call) => (call[0] as { style?: unknown }).style);
 
 // Les deux interrupteurs partent désormais des Réglages. Sans ce double, le
 // test lirait le vrai magasin MMKV — un état partagé entre fichiers de spec,
@@ -132,7 +120,7 @@ beforeEach(() => {
   // remise à zéro, `mock.calls` s'accumule sur tout le fichier et le `light`
   // d'un test précédent satisfait l'assertion du suivant. Mesuré : retirer
   // l'une des deux déclarations de `prejoin.tsx` ne rougissait alors RIEN.
-  jest.mocked(jest.requireMock('expo-status-bar').StatusBar as jest.Mock).mockClear();
+  mockNavigation.setOptions.mockClear();
   journal.rememberVisit.mockClear();
   // Le double vit à côté de `node_modules` et n'est pas remis à zéro par
   // `restoreAllMocks` : sans cela, les appels s'accumulent d'un test à l'autre
@@ -827,7 +815,7 @@ describe("PrejoinScreen — barre d'état", () => {
     await render(prejoin());
     await waitFor(() => expect(screen.getByTestId('prejoin-root')).toBeTruthy());
 
-    expect(statusBarStyles()).toContain('light');
+    expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ statusBarStyle: 'light' });
   });
 
   it('réclame aussi des icônes claires quand la lecture est refusée', async () => {
@@ -841,7 +829,7 @@ describe("PrejoinScreen — barre d'état", () => {
     await render(<PrejoinScreen />);
     await waitFor(() => expect(screen.getByTestId('prejoin-error')).toBeTruthy());
 
-    expect(statusBarStyles()).toContain('light');
+    expect(mockNavigation.setOptions).toHaveBeenLastCalledWith({ statusBarStyle: 'light' });
   });
 });
 

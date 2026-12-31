@@ -37,7 +37,7 @@ const HOST_WITH_PORT = /^[a-z0-9.-]+(:\d+)?$/i;
  * comme avant : **`URL` n'est pas le même objet sous Jest et sur l'appareil.**
  * React Native installe le sien (`polyfillGlobal('URL', …)`,
  * `Libraries/Core/setUpXHR.js:35`), un jeu de regex qui ne jette pas et dont le
- * getter `origin` (`/^(https?:\/\/[^/]+)/`, `Libraries/Blob/URL.js:147-150`)
+ * getter `origin` (`/^(https?:\/\/[^/]+)/`, `Libraries/Blob/URL.js`)
  * ACCEPTE LES ESPACES. Mesuré le 2026-08-05 :
  *
  *   new URL('https://mon serveur').origin  →  Node : lève

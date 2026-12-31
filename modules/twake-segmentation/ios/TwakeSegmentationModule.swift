@@ -81,7 +81,7 @@ public final class TwakeSegmentationModule: Module {
   ) throws -> [String: Any] {
     // `appContext.nativeModule(named:)` et NON `RCTBridge.current()` : le second
     // rend `nil` en mode sans pont, que la nouvelle architecture active. Celui-ci
-    // passe par l'hôte dans ce cas et par le pont sinon (`AppContext.swift:281`).
+    // passe par l'hôte (`AppContext.swift`).
     guard let webRTCModule: NSObject = appContext?.nativeModule(named: "WebRTCModule") else {
       throw TwakeSegmentationError.webRTCModuleMissing
     }

@@ -6,8 +6,7 @@ import { TabBarIcon } from 'src/ui/tabBarIcon';
 import { tokens } from 'src/ui/tokens';
 
 // `expo-router/js-tabs` et non `expo-router` : le second réexporte le même
-// composant mais son entrée est marquée `@deprecated` en 57
-// (`build/exports.d.ts:41`).
+// composant mais son entrée est marquée `@deprecated` (`build/exports.d.ts`).
 //
 // Aucun `@react-navigation/*` n'est installé, et il n'en faut aucun : expo-router
 // EMBARQUE bottom-tabs, sous `build/react-navigation/bottom-tabs`. Ce n'est donc

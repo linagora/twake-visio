@@ -1,5 +1,4 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { openBrowserAsync } from 'expo-web-browser';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,6 +30,7 @@ import { AudioOutputSheet } from 'src/screens/room/audioOutputControl';
 import { EffectsSheet } from 'src/screens/room/effectsSheet';
 import { useAudioOutput } from 'src/screens/room/useAudioOutput';
 import { InitialsAvatar } from 'src/ui/initialsAvatar';
+import { LightStatusBar } from 'src/ui/lightStatusBar';
 import { readPreferences } from 'src/settings/preferences';
 import { tokens } from 'src/ui/tokens';
 
@@ -421,7 +421,7 @@ export function PrejoinScreen(): React.ReactElement {
   if (failure !== null) {
     return (
       <View style={[styles.errorRoot, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
-        <StatusBar style="light" />
+        <LightStatusBar />
         <Text style={styles.errorText} testID="prejoin-error">
           {t(failure)}
         </Text>
@@ -448,7 +448,7 @@ export function PrejoinScreen(): React.ReactElement {
       style={[styles.root, { paddingTop: insets.top }]}
       testID="prejoin-root"
     >
-      <StatusBar style="light" />
+      <LightStatusBar />
       <View style={styles.header}>
         <Pressable
           accessibilityLabel={t('prejoin.back')}

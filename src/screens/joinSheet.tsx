@@ -1,7 +1,7 @@
 import * as Clipboard from 'expo-clipboard';
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, type TextInputInstance, View } from 'react-native';
 
 import { DEFAULT_SERVER_URL } from 'src/constants';
 import { listKnownHosts } from 'src/instance/knownInstances';
@@ -71,7 +71,7 @@ const DEFAULT_HOST = DEFAULT_SERVER_URL.replace(/^https?:\/\//, '');
 // React Native installe le sien (`polyfillGlobal('URL', …)`,
 // `Libraries/Core/setUpXHR.js:35`), un jeu de regex qui NE JETTE JAMAIS pour
 // une chaîne sans schéma et dont la classe de caractères de l'hôte
-// (`/^https?:\/\/(?:[^@]+@)?([^:\/?#]+)/`, `Libraries/Blob/URL.js:130-140`)
+// (`/^https?:\/\/(?:[^@]+@)?([^:\/?#]+)/`, `Libraries/Blob/URL.js`)
 // ACCEPTE LES ESPACES. Mesuré le 2026-08-05 en chargeant ce polyfill sous
 // Jest : `new URL('https://mon serveur').hostname` rend « mon serveur » sur
 // appareil, et lève sous Node.
@@ -128,7 +128,7 @@ export function JoinSheet({
   const [hostEditing, setHostEditing] = useState(false);
   const [hostDraft, setHostDraft] = useState('');
   const [hostInvalid, setHostInvalid] = useState(false);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
 
   // La case où le prochain caractère atterrira. `code.length` la donne
   // exactement : 0 sur un champ vide, et sinon la position qui SUIT le dernier

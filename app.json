@@ -41,6 +41,7 @@
         "expo-build-properties",
         {
           "android": {
+            "enableMinifyInReleaseBuilds": false,
             "minSdkVersion": 24
           }
         }
@@ -49,12 +50,12 @@
       "./plugins/withAndroidReleaseSigning",
       "./plugins/withAndroid7Certificate",
       "./plugins/withLatestLink",
-      "./plugins/withLocalNotificationsOnly",
       [
         "expo-notifications",
         {
           "icon": "./assets/notification-icon.png",
-          "color": "#00AD5C"
+          "color": "#00AD5C",
+          "enableRemoteNotifications": false
         }
       ],
       "expo-background-task"
