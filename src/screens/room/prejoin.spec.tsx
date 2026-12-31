@@ -1250,6 +1250,18 @@ describe("le pré-join d'une réunion qui n'existe pas", () => {
     expect(screen.queryByTestId('missing-room')).toBe(null);
   });
 
+  it('la crée sous le code en minuscules, celui du serveur et du site', async () => {
+    mockSlug.mockReturnValue('Abc-DEFG-hij');
+    const create = jest
+      .spyOn(rooms, 'createRoomWithCode')
+      .mockResolvedValue({ ok: true, value: { ...ROOM.value, slug: CODE } });
+    await reachFailure();
+
+    await fireEvent.press(screen.getByTestId('missing-room-create-btn'));
+
+    expect(create).toHaveBeenCalledWith(ACCOUNT, { code: CODE, accessLevel: 'public' });
+  });
+
   it("ramène à l'accueil sans rien créer", async () => {
     mockSlug.mockReturnValue(CODE);
     const create = jest.spyOn(rooms, 'createRoomWithCode');

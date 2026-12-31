@@ -422,17 +422,20 @@ export function PrejoinScreen(): React.ReactElement {
   // toujours, ce qui est exactement le défaut corrigé ici.
   //
   // Seul un compte peut créer la réunion qui manque, et seulement sous un code
-  // que le client web accepte : toute autre adresse y resterait injoignable.
+  // que le client web accepte : toute autre adresse y resterait injoignable. Le
+  // serveur et le site lisent les codes en minuscules, un lien peut en avoir
+  // d'autres.
+  const code = slug?.toLowerCase();
   if (
     failure === 'error.notFound' &&
     visitor?.kind === 'account' &&
-    slug !== undefined &&
-    isRoomCode(slug)
+    code !== undefined &&
+    isRoomCode(code)
   ) {
     return (
       <MissingRoom
         account={visitor.account}
-        code={slug}
+        code={code}
         onExit={handleExit}
         onRoomReady={(created) => {
           setRoom(created);
