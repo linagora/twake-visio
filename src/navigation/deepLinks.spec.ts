@@ -1,4 +1,4 @@
-import { agendaHosts, parseMeetingLink } from 'src/navigation/deepLinks';
+import { agendaHosts, parseMeetingLink, serverOfLink } from 'src/navigation/deepLinks';
 
 const HOSTS = ['meet.linagora.com', 'visio.twake.app'] as const;
 
@@ -86,5 +86,35 @@ describe('agendaHosts', () => {
     // ouvrir un salon depuis n'importe quel lien d'agenda.
     expect(agendaHosts('pas une url')).toEqual([]);
     expect(agendaHosts('')).toEqual([]);
+  });
+});
+
+describe('serverOfLink', () => {
+  it.each([
+    ['https://teams.microsoft.com/meet/123?p=abc', 'teams.microsoft.com'],
+    ['https://Zoom.US:8443/j/1', 'zoom.us:8443'],
+    ['http://salle.example', 'salle.example'],
+  ])('rend le serveur de %s', (url, server) => {
+    expect(serverOfLink(url)).toBe(server);
+  });
+
+  // Ce que montrerait un lien écrit pour tromper : le nom d'un serveur connu,
+  // posé ailleurs que là où le navigateur le lit.
+  it.each([
+    'https://meet.linagora.com@ailleurs.example/abc-defg-hij',
+    'https://ailleurs.example/@meet.linagora.com/abc-defg-hij',
+    'https://ailleurs.example?@meet.linagora.com/abc-defg-hij',
+    'https://ailleurs.example#@meet.linagora.com/abc-defg-hij',
+    'https:///ailleurs.example/meet.linagora.com',
+  ])('ne se laisse pas tromper par %s', (url) => {
+    expect(serverOfLink(url)).toBe('ailleurs.example');
+  });
+
+  it('ne montre pas une lettre qui ressemble à une autre, et ne jette sur rien', () => {
+    // Le premier « е » est cyrillique ; le second lien porte une moitié de
+    // caractère, que `encodeURI` refuserait en jetant pendant le rendu.
+    expect(serverOfLink('https://m\u0435et.linagora.com/abc-defg-hij')).toBe('m?et.linagora.com');
+    expect(serverOfLink('https://\ud800.example/')).toBe('?.example');
+    expect(serverOfLink('')).toBe('');
   });
 });

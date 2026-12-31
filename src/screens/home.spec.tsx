@@ -252,6 +252,21 @@ describe('HomeScreen', () => {
       expect(mockPush).not.toHaveBeenCalled();
     });
 
+    it("montre le serveur d'une réunion tenue ailleurs, jamais celui de l'instance", async () => {
+      const zoom = { ...EVENT, uid: 'evt-2', meetUrl: 'https://us05web.zoom.us/j/1' };
+      jest.spyOn(upcoming, 'useUpcomingMeetings').mockReturnValue({
+        status: 'ready',
+        events: [EVENT, zoom],
+        now: NOW,
+      });
+      jest.spyOn(accounts, 'getActiveAccount').mockReturnValue(ACCOUNT as never);
+
+      await renderHome();
+
+      expect(screen.getByTestId('upcoming-server-evt-2')).toHaveTextContent('us05web.zoom.us');
+      expect(screen.queryByTestId('upcoming-server-evt-1')).toBe(null);
+    });
+
     it("ouvre l'évènement dans l'agenda web depuis l'icône", async () => {
       jest.spyOn(upcoming, 'useUpcomingMeetings').mockReturnValue({
         status: 'ready',
