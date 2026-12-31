@@ -19,6 +19,8 @@ const WAITING_POLL_MS = 5000;
 // un refus seul ne dit donc pas que l'on n'a pas le droit d'admettre.
 const MAX_REFUSALS = 3;
 
+const NOBODY: readonly WaitingParticipant[] = [];
+
 export type WaitingParticipants = {
   readonly waiting: readonly WaitingParticipant[];
   // Rend le résultat du réseau plutôt que de l'avaler : `ApiResult<void>`
@@ -114,5 +116,7 @@ export function useWaitingParticipants(
     [account, roomId],
   );
 
-  return { waiting, answer };
+  // Le droit d'admettre peut se perdre pendant la réunion : la file déjà reçue
+  // n'est alors plus la sienne.
+  return { waiting: enabled ? waiting : NOBODY, answer };
 }

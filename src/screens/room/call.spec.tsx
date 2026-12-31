@@ -1081,6 +1081,49 @@ describe('CallScreen, salle d’attente', () => {
     expect(list).toHaveBeenCalledTimes(3);
   });
 
+  // Un organisateur change l'accès pendant la réunion, depuis le site : le serveur
+  // applique le nouveau niveau aussitôt, sans que personne ne ressorte.
+  async function changeAccess(level: AccessLevel): Promise<void> {
+    mockRoomMetadata = JSON.stringify({ access_level: level });
+    await emitRoom('roomMetadataChanged');
+  }
+
+  it('laisse admettre dès que le salon devient `trusted`, et plus quand il ne l’est plus', async () => {
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: true, value: [{ id: 'lobby-1', username: 'Ada' }] });
+    pending.stashRoomAccess('reunion', grantedAccess('restricted', false));
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('leave-btn')).toBeTruthy());
+    await tick();
+    expect(list).not.toHaveBeenCalled();
+
+    await changeAccess('trusted');
+    await tick();
+    await waitFor(() => expect(screen.getByTestId('waiting-admit')).toBeTruthy());
+
+    await changeAccess('restricted');
+    await tick();
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('waiting-admit')).toBe(null);
+  });
+
+  it('surveille la porte pour qui modère dès que le salon n’est plus public', async () => {
+    const list = jest
+      .spyOn(participants, 'listWaitingParticipants')
+      .mockResolvedValue({ ok: true, value: [] });
+    pending.stashRoomAccess('reunion', grantedAccess('public', true));
+    await renderCall();
+    await waitFor(() => expect(screen.getByTestId('leave-btn')).toBeTruthy());
+    await tick();
+    expect(list).not.toHaveBeenCalled();
+
+    await changeAccess('restricted');
+    await tick();
+
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
   // I3 : `canModerate` valait vrai dès `isAdministrable`, sans regarder
   // `room.id` (`string | null` depuis le premier commit d'API). Un salon
   // administrable dont l'id est `null` scrutait quand même

@@ -25,6 +25,7 @@ import type { ApiError } from 'src/api/types';
 import { getActiveAccount, type Account } from 'src/auth/accounts';
 import { endGuestSession } from 'src/auth/guest';
 import { getVisitor, visitorServerUrl } from 'src/auth/visitor';
+import { onAccessLevelChange, readAccessLevel } from 'src/call/accessLevel';
 import { createChatStore } from 'src/call/chatStore';
 import { createCallSession } from 'src/call/connection';
 import type { Box } from 'src/call/grid';
@@ -620,17 +621,24 @@ export function CallScreen(): React.ReactElement {
   // `null` scrutait `/api/v1.0/rooms//waiting-participants/` toutes les cinq
   // secondes.
   const canModerate = access !== null && access.isAdministrable && roomId !== null;
-  const hasLobby = access !== null && access.room.accessLevel !== 'public';
+
+  // Un organisateur peut changer l'accès pendant la réunion, et le serveur juge
+  // sur le nouveau : celui de l'entrée ne vaut que tant que rien n'a changé.
+  const listenForAccessLevel = useCallback(
+    (listener: () => void) => onAccessLevelChange(session.getRoom(), listener),
+    [session],
+  );
+  const changedAccessLevel = useSyncExternalStore(listenForAccessLevel, () =>
+    readAccessLevel(session.getRoom().metadata),
+  );
+  const accessLevel = changedAccessLevel ?? access?.room.accessLevel ?? null;
+  const hasLobby = accessLevel !== null && accessLevel !== 'public';
 
   // Qui ne modère pas admet aussi, avec un compte, dans un salon `trusted` : la
   // règle du site et celle du serveur (`CanManageLobby`), qui exige en plus d'être
   // déjà dans la réunion.
   const canAdmitAsParticipant =
-    account !== null &&
-    roomId !== null &&
-    connected &&
-    access !== null &&
-    access.room.accessLevel === 'trusted';
+    account !== null && roomId !== null && connected && accessLevel === 'trusted';
   const listenForKnocks = useCallback(
     (listener: () => void) => onKnock(session.getRoom(), listener),
     [session],
