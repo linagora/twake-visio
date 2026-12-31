@@ -173,6 +173,29 @@ describe('fetchUpcoming', () => {
     ]);
   });
 
+  it.each([
+    ["à l'adresse principale", { preferredEmail: 'Alice@example.org' }, []],
+    ['à une adresse secondaire', { emails: ['a.martin@example.org', 'alice@example.org'] }, []],
+    // Une réponse dont les adresses sont illisibles ne retire rien, et ne fait
+    // rien échouer.
+    ['à une adresse que le service ne dit pas', { preferredEmail: null, emails: [42] }, ['COCO']],
+    ['quand les adresses manquent', { emails: 'alice@example.org' }, ['COCO']],
+  ] as const)(
+    'laisse de côté la réunion que la personne a refusée (%s)',
+    async (_label, addresses, expected) => {
+      const declined = 'ATTENDEE;PARTSTAT=DECLINED:mailto:alice@example.org\nEND:VEVENT';
+      mockFetch(({ url }) => {
+        if (url.endsWith('/api/user')) return ok(JSON.stringify({ _id: 'user-1', ...addresses }));
+        if (url.includes('/dav/calendars/user-1.json')) return ok(CALENDARS);
+        return ok(REPORT.replace('END:VEVENT', declined));
+      });
+
+      const events = await fetchUpcoming('https://side', 'jeton', Date.UTC(2026, 7, 3, 8, 0, 0));
+
+      expect(events.map((e) => e.summary)).toEqual(expected);
+    },
+  );
+
   it('porte le jeton en Bearer sur les trois appels', async () => {
     const fetchMock = mockFetch(({ url }) => {
       if (url.endsWith('/api/user')) return ok(USER);
